@@ -51,7 +51,7 @@ export function initAI({source,errors,compile,configuration,onSuccess,onBeforeCh
    if(mode!=='test'&&mode!=='repair'&&!prompt&&!reference){report('Enter a prompt or add an image.',true);return;}
    if(loading){report('Reference image is still loading.',true);return;}
    if(mode==='repair'&&!errors.textContent.trim()){report('No GLSL errors to repair.',true);return;}
-   const model=$('ai-model').value,effort=$('ai-effort').value,config=configuration();
+   const model='gpt-6.2-sol',effort=$('ai-effort').value,config=configuration();
    const original=source.value;const label=button.textContent;let candidate=original,diagnostic=errors.textContent;
    busy=true;status.textContent='';button.setAttribute('aria-busy','true');buttons.forEach(b=>b.disabled=true);controller=new AbortController();
    const timeout=setTimeout(()=>controller.abort(),180000);
@@ -73,7 +73,7 @@ export function initAI({source,errors,compile,configuration,onSuccess,onBeforeCh
        });
        const response=await result.json().catch(()=>({}));
        if(!result.ok)throw Error('OpenAI '+result.status+': '+(response.error?.message||'Request failed'));
-       if(mode==='test'){button.textContent='Connected ✓';return;}
+       if(mode==='test'){report('Connected to GPT-6.2 Sol.');return;}
        const output=(response.output||[]).flatMap(i=>(i.content||[]).filter(c=>c.type==='output_text').map(c=>c.text)).join('\n').trim();
        const fence=String.fromCharCode(96).repeat(3);const start=output.indexOf(fence),end=output.lastIndexOf(fence);
        const shader=(start>=0&&end>start?output.slice(start+3,end).replace(/^glsl\s*/i,''):output).trim();

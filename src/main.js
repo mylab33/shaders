@@ -7,7 +7,7 @@ import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {DEFAULT_SETTINGS,NEUTRAL_MATERIAL,characters,glyphId} from './format.js';
 import {FONT_OPTIONS,loadFont,parseFont,buildGeometry} from './geometry.js';
 import {download,glbForGeometry,exportPackage,importPackage} from './package.js';
-import {initAI} from './ai.js';
+import {initAI} from './ai.js?v=sol1';
 
 const $=id=>document.getElementById(id);
 const status=$('status'),source=$('source'),sourceRefine=$('source-refine');
@@ -352,7 +352,7 @@ $('export-heading').textContent='Export Full';
 $('export-description').textContent='Complete ZIP: all glyph GLBs, shared GLSL material, parameters, source font and manifest.';
 const dbPromise=new Promise((resolve,reject)=>{const r=indexedDB.open('shaderlab-sessions',1);r.onupgradeneeded=()=>r.result.createObjectStore('sessions',{keyPath:'id'});r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
 let sessionId=crypto.randomUUID(),restoring=false,saving=false,saveAgain=false,saveTimer;
-const sessionFields=['custom-chars','texture-shape','seamless','ai-prompt','refine-prompt','lighting','ambient','ai-model','ai-effort'];
+const sessionFields=['custom-chars','texture-shape','seamless','ai-prompt','refine-prompt','lighting','ambient','ai-effort'];
 function dbOp(mode,fn){return dbPromise.then(db=>new Promise((resolve,reject)=>{const tx=db.transaction('sessions',mode),r=fn(tx.objectStore('sessions'));tx.oncomplete=()=>resolve(r.result);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error); }));}
 async function refreshSessions(){
  const rows=await dbOp('readonly',s=>s.getAll());rows.sort((a,b)=>b.updated-a.updated);
@@ -377,7 +377,7 @@ async function switchSession(id){
  ++fontRequest;sessionId=record?.id||crypto.randomUUID();$('session-name').value=record?.name||'Session '+new Date().toLocaleString();
  settings={...DEFAULT_SETTINGS,...record?.settings,...temporalSettings(record?.settings)};glyphs=record?.glyphs||characters();selected=record?.selected||'A';
  shaderHistory.splice(0,shaderHistory.length,...(record?.history||[]));undo.disabled=!shaderHistory.length;
- const defaults={'custom-chars':'','texture-shape':'Plane',seamless:false,'ai-prompt':'','refine-prompt':'',lighting:true,ambient:'1.15','ai-model':'gpt-5.1','ai-effort':'medium'};
+ const defaults={'custom-chars':'','texture-shape':'Plane',seamless:false,'ai-prompt':'','refine-prompt':'',lighting:true,ambient:'1.15','ai-effort':'medium'};
  for(const key of sessionFields){const el=$(key),value=record?.fields?.[key]??defaults[key];if(el.type==='checkbox')el.checked=value;else el.value=value;}
  $('reference-clear').click();fontData=null;clearCache();writeControls();
  if(record?.font){fontData=parseFont(record.font.bytes,record.font.name);fontSelector.value='__import__';await installGridFont(fontData);}

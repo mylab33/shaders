@@ -23,13 +23,14 @@ export async function loadFont(url=DEFAULT_FONT_URL) {
 }
 function contourPaths(font,char) {
   const commands=font.getPath(char,0,0,1,{kerning:false}).commands;
+  // OpenType paths use canvas coordinates (Y down). Mesh coordinates are Y up.
   const paths=[];let path=null;
   for(const c of commands) {
-    if(c.type==='M') {if(path)paths.push(path);path=new THREE.Path();path.moveTo(c.x,c.y);}
+    if(c.type==='M') {if(path)paths.push(path);path=new THREE.Path();path.moveTo(c.x,-c.y);}
     else if(!path)continue;
-    else if(c.type==='L')path.lineTo(c.x,c.y);
-    else if(c.type==='Q')path.quadraticCurveTo(c.x1,c.y1,c.x,c.y);
-    else if(c.type==='C')path.bezierCurveTo(c.x1,c.y1,c.x2,c.y2,c.x,c.y);
+    else if(c.type==='L')path.lineTo(c.x,-c.y);
+    else if(c.type==='Q')path.quadraticCurveTo(c.x1,-c.y1,c.x,-c.y);
+    else if(c.type==='C')path.bezierCurveTo(c.x1,-c.y1,c.x2,-c.y2,c.x,-c.y);
     else if(c.type==='Z'){path.closePath();paths.push(path);path=null;}
   }
   if(path)paths.push(path);

@@ -5,7 +5,7 @@
 <title>ShaderLab · Material Studio</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="./style.css?v=alpha6">
+<link rel="stylesheet" href="./style.css?v=time1">
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.181.2/build/three.module.js",
 "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.181.2/examples/jsm/",
@@ -38,8 +38,6 @@
 <div id="texture-editor" style="display:grid;gap:13px"><label>Base color <input id="base-color" type="color" value="#bcbcbc"></label><label>Palette <select id="palette"><option>Neutral</option><option>Warm</option><option>Cool</option><option>Monochrome</option><option>Vibrant</option></select></label>
 <label>Style <select id="texture-style"><option>Neutral</option><option>Organic</option><option>Geometric</option><option>Metallic</option><option>Neon</option><option>Stone</option></select></label>
 <label>UV scale <input id="texture-scale" type="range" min=".1" max="8" step=".1" value="1"><output id="texture-scale-value">1.0</output></label>
-<label>Animation <select id="animation"><option>None</option><option>Slow</option><option>Dynamic</option></select></label>
-<label>Speed <input id="speed" type="range" min="0" max="3" step=".1" value="1"><output id="speed-value">1.0×</output></label>
 <label>Reference image <input id="reference-file" type="file" accept="image/png,image/jpeg,image/webp"></label>
 <div class="image-ref"><img id="reference-preview" hidden alt="Reference"><button id="reference-clear" hidden type="button">Remove image</button></div>
 <small id="reference-status">Optional, sent only during OpenAI generation.</small>
@@ -63,7 +61,13 @@
 <label>Back<input id="back" type="color" value="#888888"></label>
 <label>Side<input id="side" type="color" value="#777777"></label></div></section>
 <section class="step-panel" data-panel="3" hidden><h2>Refine</h2>
-<p class="subtle">Refine the procedural texture.</p>
+<p class="subtle">Refine the procedural texture.</p><details open><summary>Animation</summary><label>Animation <select id="animation"><option>None</option><option>Slow</option><option>Dynamic</option></select></label>
+<label>Speed <input id="speed" type="range" min="0" max="3" step=".1" value="1"><output id="speed-value">1.0×</output></label>
+<label>Loop duration (seconds) <input id="duration" type="number" min=".1" max="600" step=".1" value="8"></label>
+<label class="check"><input id="loop" type="checkbox" checked> Loop playback</label>
+<label>Letter phase <select id="phase-mode"><option>Synchronized</option><option>Sequential</option><option>Random</option></select></label>
+<label>Phase spread <input id="phase-spread" type="range" min="0" max="1" step=".01" value="1"></label>
+<small>Sequential phase follows alphabet order. Random phase is stable per Unicode character. Seamless time loops require periodic GLSL.</small></details>
 <label>Refine with prompt<textarea id="refine-prompt" rows="4" placeholder="Keep the material but add fine golden veins…"></textarea></label>
 <div class="toolbar"><button id="ai-edit">Apply OpenAI variation</button><button id="undo-refine" type="button" disabled>↶ Undo</button></div>
 <details open><summary>Edit GLSL</summary><textarea id="source-refine" rows="14" spellcheck="false" aria-label="GLSL code"></textarea>
@@ -77,8 +81,9 @@
 <p id="ai-status" role="status"></p></section>
 <section class="preview" id="preview"><div class="preview-header"><strong id="selected-title">A · U0041</strong>
 <div class="toolbar"><button id="pause">Play</button><button id="reset-camera">Reset view</button></div></div>
+<div class="timeline"><button id="reset-time" type="button">Restart</button><input id="timeline" type="range" min="0" max="8" step=".001" value="0" aria-label="Playback time"><output id="time-value">0.00 / 8.00 s</output></div>
 <canvas id="canvas" aria-label="Interactive WebGL2 3D preview"></canvas>
 <div class="toolbar"><label class="check"><input id="lighting" type="checkbox" checked> Preview lighting</label><label>Ambient light <input id="ambient" type="range" min="0" max="2" step=".05" value="1.15"></label></div><div class="preview-foot"><span>Rotate: drag · zoom: wheel / pinch</span><span>WebGL2 · Real time</span></div>
 <h2 class="grid-title">Alphabet <span id="grid-count">62</span></h2>
 <div id="glyph-grid" class="glyph-grid" aria-label="Select a glyph"></div></section></main>
-<script type="module" src="./src/main.js?v=alpha6"></script></body></html>
+<script type="module" src="./src/main.js?v=time1"></script></body></html>

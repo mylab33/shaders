@@ -1,3 +1,4 @@
+import {temporalSettings,advanceTime,temporalSample,temporalContract} from './temporal.js';
 import {convertShader} from './import-shader.js';
 
 import JSZip from 'jszip';
@@ -49,9 +50,10 @@ const VERTEX='out vec2 vUv; out vec3 vPosition; out vec3 vNormal; void main(){vN
 function fragment(code){
  return 'precision highp float;\n'+
  'in vec2 vUv;\nin vec3 vPosition;\nin vec3 vNormal;\nuniform float uAmbient;\nuniform float uLighting;\nuniform float iTime;\n'+
+ 'uniform float u_time;\nuniform float u_phase;\n'+
  'uniform vec3 uPrimary;\nuniform vec3 uSecondary;\nuniform float uScale;\n'+
  'uniform vec3 uFaceTint;\nout vec4 outColor;\n'+code+
- '\nvoid main(){vec4 c=material(vPosition,vUv,iTime);vec3 n=normalize(vNormal)*(gl_FrontFacing?1.0:-1.0);float l=uAmbient+0.32*max(dot(n,normalize(vec3(0.5,0.8,1.0))),0.0)+0.18*max(dot(n,normalize(vec3(-0.8,0.2,0.5))),0.0);outColor=vec4(c.rgb*mix(1.0,l,uLighting),c.a);}\n';
+ '\nvoid main(){vec4 c=material(vPosition,vUv,u_time);vec3 n=normalize(vNormal)*(gl_FrontFacing?1.0:-1.0);float l=uAmbient+0.32*max(dot(n,normalize(vec3(0.5,0.8,1.0))),0.0)+0.18*max(dot(n,normalize(vec3(-0.8,0.2,0.5))),0.0);outColor=vec4(c.rgb*mix(1.0,l,uLighting),c.a);}\n';
 }
 const testGL=document.createElement('canvas').getContext('webgl2');
 function checkShader(code){
@@ -77,7 +79,8 @@ function updateUniforms(){
    const u=activeMaterials[i].uniforms;
    u.uPrimary.value.set(settings.baseColor);u.uSecondary.value.set(settings.side);
    u.uScale.value=Number(settings.scale);u.uFaceTint.value.set([settings.front,settings.back,settings.side][i]);
-   u.iTime.value=clock;
+   const sample=temporalSample(clock,settings,creationMode==='texture'?0:Math.max(0,glyphs.indexOf(selected)),glyphs.length,selected.codePointAt(0));
+   u.iTime.value=sample.time;u.u_time.value=sample.time;u.u_phase.value=sample.phase;
  }
 }
 function makeMaterials(code){
@@ -85,7 +88,7 @@ function makeMaterials(code){
   glslVersion:THREE.GLSL3,vertexShader:VERTEX,fragmentShader:fragment(code),
   transparent:true,side:THREE.DoubleSide,
   uniforms:{
-   uAmbient:{value:Number($('ambient').value)},uLighting:{value:$('lighting').checked?1:0},iTime:{value:clock},uScale:{value:Number(settings.scale)},
+   uAmbient:{value:Number($('ambient').value)},uLighting:{value:$('lighting').checked?1:0},iTime:{value:0},u_time:{value:0},u_phase:{value:0},uScale:{value:Number(settings.scale)},
    uPrimary:{value:new THREE.Color(settings.baseColor)},uSecondary:{value:new THREE.Color(settings.side)},
    uFaceTint:{value:new THREE.Color([settings.front,settings.back,settings.side][index])}
   }
@@ -95,7 +98,7 @@ function compile(){
  try{
    checkShader(source.value);
    const materials=makeMaterials(source.value),old=activeMaterials;
-   activeMaterials=materials;activeSource=source.value;
+   activeMaterials=materials;activeSource=source.value;updateUniforms();
    if(mesh)mesh.material=creationMode==='texture'?materials[0]:materials;
    old.forEach(m=>m.dispose());
    errors.textContent='';errorsRefine.textContent='';
@@ -128,7 +131,8 @@ function readControls(){
   weight:$('font-weight').value,italic:$('font-italic').checked,
   palette:$('palette').value,style:$('texture-style').value,
   scale:Number($('texture-scale').value),animation:$('animation').value,
-  speed:Number($('speed').value),extrusion:$('extrusion').value,
+  speed:Number($('speed').value),duration:Number($('duration').value),loop:$('loop').checked,
+  phaseMode:$('phase-mode').value,phaseSpread:Number($('phase-spread').value),extrusion:$('extrusion').value,
   depth:Number($('depth').value),bevel:Number($('bevel').value),
   radius:Number($('radius').value),segments:Number($('segments').value),
   twist:Number($('twist').value),front:$('front').value,back:$('back').value,side:$('side').value
@@ -138,14 +142,15 @@ function writeControls(){
  for(const [id,value] of [['base-color',settings.baseColor],['extra-accents',settings.extras],['extra-punctuation',settings.punctuation],
  ['font-weight',settings.weight],['font-italic',settings.italic],['palette',settings.palette],
  ['texture-style',settings.style],['texture-scale',settings.scale],['animation',settings.animation],
- ['speed',settings.speed],['extrusion',settings.extrusion],['depth',settings.depth],
+ ['duration',settings.duration],['loop',settings.loop],['phase-mode',settings.phaseMode],
+ ['phase-spread',settings.phaseSpread],['speed',settings.speed],['extrusion',settings.extrusion],['depth',settings.depth],
  ['bevel',settings.bevel],['radius',settings.radius],['segments',settings.segments],
  ['twist',settings.twist],['front',settings.front],['back',settings.back],['side',settings.side]]){
   const element=$(id);if(element.type==='checkbox')element.checked=Boolean(value);else element.value=value;
  }
  $('texture-scale-value').textContent=Number(settings.scale).toFixed(1);
  $('speed-value').textContent=Number(settings.speed).toFixed(1)+'×';
- updateParameters();
+ updateParameters();syncTimeline();
 }
 function updateParameters(){
  const mode=$('extrusion').value;
@@ -173,7 +178,7 @@ async function renderSelected(){
   if(creationMode==='texture'){renderTexture();return;}
   const geometry=geometryFor(selected),next=new THREE.Mesh(geometry,activeMaterials);
   if(mesh)scene.remove(mesh);
-  mesh=next;scene.add(next);
+  mesh=next;scene.add(next);updateUniforms();
   $('selected-title').textContent=selected+' · '+glyphId(selected);
   document.querySelectorAll('#glyph-grid button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.char===selected)));
   announce('Ready · '+glyphs.length+' characters');
@@ -241,24 +246,38 @@ for(const id of ['extrusion','depth','bevel','radius','segments','twist']){
   readControls();updateParameters();clearCache();renderSelected();
  });
 }
-for(const id of ['base-color','palette','texture-style','texture-scale','animation','speed','front','back','side']){
+for(const id of ['base-color','palette','texture-style','texture-scale','animation','speed','duration','loop','phase-mode','phase-spread','front','back','side']){
  $(id).addEventListener('input',()=>{
    readControls();$('texture-scale-value').textContent=Number(settings.scale).toFixed(1);
    $('speed-value').textContent=Number(settings.speed).toFixed(1)+'×';
-   if(settings.animation==='None'){playing=false;clock=0;$('pause').textContent='Play';}
-   else if(!playing){playing=true;$('pause').textContent='Pause';}
-   updateUniforms();
+   settings={...settings,...temporalSettings(settings)};
+   clock=Math.min(clock,settings.duration);
+   if(settings.animation==='None')playing=false;
+   syncTimeline();updateUniforms();
  });
 }
+function syncTimeline(){
+ $('timeline').max=String(settings.duration);$('timeline').value=String(clock);
+ $('time-value').textContent=clock.toFixed(2)+' / '+Number(settings.duration).toFixed(2)+' s';
+ $('pause').textContent=playing?'Pause':'Play';$('pause').disabled=settings.animation==='None';
+}
 $('pause').onclick=()=>{
- playing=!playing;$('pause').textContent=playing?'Pause':'Play';
+ if(settings.animation==='None')return;
+ if(!settings.loop&&clock>=settings.duration)clock=0;
+ previous=performance.now();playing=!playing;syncTimeline();
 };
+$('timeline').oninput=()=>{
+ playing=false;clock=Number($('timeline').value);updateUniforms();syncTimeline();
+};
+$('reset-time').onclick=()=>{clock=0;previous=performance.now();updateUniforms();syncTimeline();};
+document.addEventListener('visibilitychange',()=>{previous=performance.now();});
 $('reset-camera').onclick=()=>{camera.position.set(0,0,2.5);orbit.target.set(0,0,0);orbit.update();};
 function frame(now){
- const dt=Math.min(.1,(now-previous)/1000);previous=now;
+ const dt=document.hidden?0:Math.max(0,(now-previous)/1000);previous=now;
  if(playing&&settings.animation!=='None'){
-  clock+=dt*Number(settings.speed)*(settings.animation==='Slow'?.35:1);
-  for(const material of activeMaterials)material.uniforms.iTime.value=clock;
+  clock=advanceTime(clock,dt,settings);
+  if(!settings.loop&&clock>=settings.duration)playing=false;
+  syncTimeline();updateUniforms();
  }
  const width=Math.max(2,Math.floor(canvas.clientWidth)),height=Math.max(2,Math.floor(canvas.clientHeight));
  const pixelRatio=Math.min(window.devicePixelRatio||1,2);
@@ -272,7 +291,7 @@ const shaderHistory=[];
 const undo=$('undo-refine');
 function rememberShader(code){if(code!==activeSource){try{checkShader(code);shaderHistory.push(code);if(shaderHistory.length>50)shaderHistory.shift();undo.disabled=false;}catch{}}}
 undo.onclick=()=>{if(!shaderHistory.length||document.querySelector('[aria-busy=true]'))return;source.value=shaderHistory.pop();compile();undo.disabled=!shaderHistory.length;};
-initAI({source,errors,compile,onBeforeChange:rememberShader,configuration:()=>({...settings,mode:creationMode,seamless:$('seamless').checked,previewShape:$('texture-shape').value,
+initAI({source,errors,compile,onBeforeChange:rememberShader,configuration:()=>({...settings,temporal:temporalContract(settings),mode:creationMode,seamless:$('seamless').checked,previewShape:$('texture-shape').value,
  fontName:fontData?.name,characters:glyphs.length,referenceUsed:Boolean($('reference-preview').src)}),
  onSuccess:()=>{sourceRefine.value=source.value;showStep(3);scheduleSave();}});
 async function doExport(){
@@ -298,12 +317,12 @@ function renderTexture(){
  textureGeometry?.dispose();
  const shape=$('texture-shape').value;
  textureGeometry=shape==='Sphere'?new THREE.SphereGeometry(.65,48,32):shape==='Cube'?new THREE.BoxGeometry(1,1,1):shape==='Cylinder'?new THREE.CylinderGeometry(.5,.5,1.2,48):new THREE.PlaneGeometry(1.4,1.4);
- mesh=new THREE.Mesh(textureGeometry,activeMaterials[0]);scene.add(mesh);
+ mesh=new THREE.Mesh(textureGeometry,activeMaterials[0]);scene.add(mesh);updateUniforms();
  $('selected-title').textContent='Texture · '+shape;
 }
 
 $('texture-shape').onchange=renderTexture;
-function materialParameters(){readControls();return {baseColor:settings.baseColor,palette:settings.palette,style:settings.style,scale:settings.scale,animation:settings.animation,speed:settings.speed,front:settings.front,back:settings.back,side:settings.side,seamless:$('seamless').checked};}
+function materialParameters(){readControls();return {baseColor:settings.baseColor,palette:settings.palette,style:settings.style,scale:settings.scale,animation:settings.animation,speed:settings.speed,...temporalSettings(settings),temporal:temporalContract(settings),front:settings.front,back:settings.back,side:settings.side,seamless:$('seamless').checked};}
 function validSource(){if(source.value!==activeSource||errors.textContent)throw Error('Fix GLSL before exporting.');return activeSource;}
 async function materialAction(fn){try{await fn();$('export-status').textContent='Operation complete.';}catch(e){$('export-status').textContent=e.message;$('import-status').textContent=e.message;announce(e.message,true);}}
 $('material-file').onchange=async e=>{
@@ -315,9 +334,10 @@ $('material-file').onchange=async e=>{
  else{const zip=await JSZip.loadAsync(await file.arrayBuffer());const manifest=JSON.parse(await zip.file('manifest.json').async('string'));
  if(manifest.format!=='vxmat'||manifest.version!==1)throw Error('VXMAT v1 required.');
  code=await zip.file('materials/surface.glsl').async('string');params=JSON.parse(await zip.file('materials/parameters.json').async('string'));}
+ params={...params,...params.temporal};
  const converted=convertShader(code);code=converted.code;checkShader(code);
- for(const key of ['baseColor','palette','style','scale','animation','speed','front','back','side'])if(typeof params[key]===typeof settings[key])settings[key]=params[key];
- $('seamless').checked=params.seamless===true;writeControls();source.value=code;compile();updateUniforms();showStep(3);scheduleSave();
+ for(const key of ['baseColor','palette','style','scale','animation','speed','duration','loop','phaseMode','phaseSpread','front','back','side'])if(typeof params[key]===typeof settings[key])settings[key]=params[key];
+ $('seamless').checked=params.seamless===true;settings={...settings,...temporalSettings(settings)};clock=0;playing=false;writeControls();source.value=code;compile();updateUniforms();showStep(3);scheduleSave();
  });e.target.value='';
 };
 $('import-paste').onclick=async()=>{
@@ -355,14 +375,14 @@ async function switchSession(id){
  try{
  const record=id?await dbOp('readonly',s=>s.get(id)):null;if(id&&!record)throw Error('Session not found');
  ++fontRequest;sessionId=record?.id||crypto.randomUUID();$('session-name').value=record?.name||'Session '+new Date().toLocaleString();
- settings={...DEFAULT_SETTINGS,...record?.settings};glyphs=record?.glyphs||characters();selected=record?.selected||'A';
+ settings={...DEFAULT_SETTINGS,...record?.settings,...temporalSettings(record?.settings)};glyphs=record?.glyphs||characters();selected=record?.selected||'A';
  shaderHistory.splice(0,shaderHistory.length,...(record?.history||[]));undo.disabled=!shaderHistory.length;
  const defaults={'custom-chars':'','texture-shape':'Plane',seamless:false,'ai-prompt':'','refine-prompt':'',lighting:true,ambient:'1.15','ai-model':'gpt-5.1','ai-effort':'medium'};
  for(const key of sessionFields){const el=$(key),value=record?.fields?.[key]??defaults[key];if(el.type==='checkbox')el.checked=value;else el.value=value;}
  $('reference-clear').click();fontData=null;clearCache();writeControls();
  if(record?.font){fontData=parseFont(record.font.bytes,record.font.name);fontSelector.value='__import__';await installGridFont(fontData);}
  else{fontSelector.value=FONT_OPTIONS[0][1];await chooseFont(fontSelector.value);}
- source.value=record?.source||NEUTRAL_MATERIAL;compile();clock=0;playing=settings.animation!=='None';$('pause').textContent=playing?'Pause':'Play';
+ source.value=record?.source||NEUTRAL_MATERIAL;compile();clock=0;playing=false;syncTimeline();updateUniforms();
  renderGrid();showStep(record?.step??1);if(creationMode==='texture')renderTexture();else renderSelected();
  }catch(e){announce('Session load failed: '+e.message,true);}finally{restoring=false;await saveSession();}
 }

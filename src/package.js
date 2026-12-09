@@ -1,3 +1,4 @@
+import {temporalContract} from './temporal.js';
 
 import JSZip from 'jszip';
 import * as THREE from 'three';
@@ -26,7 +27,7 @@ export async function exportPackage({glyphs,geometryFor,settings,fontData,source
   zip.file('manifest.json',JSON.stringify(manifest,null,2));
   zip.file('materials/surface.glsl',source);
   zip.file('materials/parameters.json',JSON.stringify({
-    contract:'voxen-material/v1',animation:settings.animation,
+    contract:'voxen-material/v1',temporal:temporalContract(settings),animation:settings.animation,
     speed:settings.speed,scale:settings.scale,
     palette:settings.palette,style:settings.style,
     faceColors:{front:settings.front,back:settings.back,side:settings.side},

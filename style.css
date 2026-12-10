@@ -48,3 +48,9 @@ details>label,details>textarea,details>pre,details>button{margin-top:12px}
 .glyph-grid button[data-origin]{position:relative}.glyph-grid button[data-origin]::after{position:absolute;top:5px;right:0}
 .glyph-grid button[data-origin=missing]{color:#9ba8b8}
 #photo-generation-status[data-error=true]{color:#ffa5af}
+
+body.preview-expanded{overflow:hidden}
+.preview-expanded #preview{position:fixed;inset:0;z-index:10}
+#preview:fullscreen, .preview-expanded #preview{background:#0c101b;overflow:hidden}
+#preview:fullscreen #canvas, .preview-expanded #canvas{flex:1 1 0;min-height:0;height:auto}
+#preview:fullscreen :is(.grid-title,.glyph-grid), .preview-expanded :is(.grid-title,.glyph-grid){display:none}

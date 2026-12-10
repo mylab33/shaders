@@ -332,7 +332,35 @@ $('timeline').oninput=()=>{
 };
 $('reset-time').onclick=()=>{clock=0;previous=performance.now();updateUniforms();syncTimeline();};
 document.addEventListener('visibilitychange',()=>{previous=performance.now();});
-$('reset-camera').onclick=()=>{camera.position.set(0,0,2.5);orbit.target.set(0,0,0);orbit.update();};
+const preview=$('preview'),fullscreenButton=$('preview-fullscreen');
+let expandedPreview=false;
+function syncFullscreen(){
+ const fullscreen=expandedPreview||document.fullscreenElement===preview;
+ fullscreenButton.textContent=fullscreen?'Exit fullscreen':'Fullscreen';
+ fullscreenButton.setAttribute('aria-pressed',String(fullscreen));
+}
+function setExpandedPreview(expanded){
+ expandedPreview=expanded;
+ document.body.classList.toggle('preview-expanded',expanded);
+ document.querySelector('header').inert=expanded;
+ document.querySelector('.editor').inert=expanded;
+ syncFullscreen();
+}
+fullscreenButton.onclick=async()=>{
+ if(expandedPreview){setExpandedPreview(false);return;}
+ if(document.fullscreenElement===preview){await document.exitFullscreen();return;}
+ if(document.fullscreenEnabled&&preview.requestFullscreen){
+  try{await preview.requestFullscreen();return;}catch{}
+ }
+ setExpandedPreview(true);
+};
+document.addEventListener('fullscreenchange',syncFullscreen);
+document.addEventListener('keydown',event=>{
+ if(event.key==='Escape'&&expandedPreview){
+  setExpandedPreview(false);
+  fullscreenButton.focus();
+ }
+});
 function frame(now){
  const dt=document.hidden?0:Math.max(0,(now-previous)/1000);previous=now;
  if(playing&&settings.animation!=='None'){

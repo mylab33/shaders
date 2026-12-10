@@ -1,5 +1,5 @@
-const CACHE='shaderlab-glyph-v1';
-const SHELL=['./','./index.html','./style.css?v=time1','./src/main.js?v=glyph1','./src/temporal.js','./src/ai.js?v=sol1','./src/import-shader.js','./src/format.js','./src/geometry.js?v=glyph1','./src/package.js','./manifest.webmanifest','./icons/icon.svg','./icons/maskable.svg','./docs/voxen-alphabet-v1.md'];
+const CACHE='shaderlab-photo-v1';
+const SHELL=['./','./index.html','./style.css?v=photo1','./src/main.js?v=photo1','./src/temporal.js','./src/ai.js?v=photo1','./src/import-shader.js','./src/photo-glyphs.js','./src/photo-editor.js','./src/format.js','./src/geometry.js?v=glyph1','./src/package.js','./manifest.webmanifest','./icons/icon.svg','./icons/maskable.svg','./docs/voxen-alphabet-v1.md'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>(k.startsWith('shaders-')||k.startsWith('shaderlab-'))&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{const r=e.request,u=new URL(r.url);if(r.method!=='GET'||u.origin!==self.location.origin||!r.url.startsWith(self.registration.scope))return;

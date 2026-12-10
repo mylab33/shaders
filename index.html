@@ -5,7 +5,7 @@
 <title>ShaderLab · Material Studio</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="./style.css?v=time1">
+<link rel="stylesheet" href="./style.css?v=photo1">
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.181.2/build/three.module.js",
 "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.181.2/examples/jsm/",
@@ -17,17 +17,52 @@
 <div class="grow"></div><select id="sessions" aria-label="Saved sessions"><option value="">Saved sessions</option></select><input id="session-name" aria-label="Session name" placeholder="Session name"><button id="new-session">New session</button><button id="delete-session">Delete session</button><span id="status" role="status">Initializing…</span>
 <button id="key-connect" type="button">OpenAI</button><button id="install-app" hidden>Install</button></header>
 <dialog id="key-dialog" aria-labelledby="key-title"><form id="key-form" method="dialog">
-<h2 id="key-title">Connect OpenAI</h2><p>A personal API key is required to generate GLSL with OpenAI. You can continue without AI.</p>
+<h2 id="key-title">Connect OpenAI</h2><p>A personal API key is required to generate materials and missing glyphs with OpenAI. You can continue without AI.</p>
 <input id="key-account" name="username" value="OpenAI API" autocomplete="username" readonly hidden>
 <label>API key <input id="key-password" name="password" autocomplete="current-password" type="password" required placeholder="sk-..." spellcheck="false"></label>
 <label class="check"><input id="key-remember" type="checkbox" checked> Offer to save in browser</label>
 <small>Key sent directly to the API from your browser, without a backend. Use a restricted key.</small>
 <div class="toolbar"><button type="submit">Connect</button><button type="button" id="key-skip">Continue without AI</button></div><p id="key-message" role="status"></p></form></dialog>
+<dialog id="photo-dialog" aria-labelledby="photo-title">
+<div class="photo-header"><h2 id="photo-title">Street lettering</h2><button id="photo-close" type="button">Done</button></div>
+<label>Lettering photo <input id="photo-file" type="file" accept="image/jpeg,image/png,image/webp"></label>
+<div id="photo-workspace" hidden>
+<p id="photo-help" class="subtle"></p>
+<canvas id="photo-canvas" aria-label="Photo crop and perspective selection"></canvas>
+<div class="toolbar"><button id="photo-rectify" type="button">Straighten photo</button><button id="photo-corners" type="button" hidden>Adjust photo corners</button><button id="photo-reference" type="button" hidden>Use as material reference</button></div>
+<div id="photo-capture" hidden>
+<div class="photo-mask">
+<label>Character <input id="photo-character" autocomplete="off" spellcheck="false" placeholder="A"></label>
+<label>Contrast threshold <input id="photo-threshold" type="range" min="5" max="250" value="128"></label>
+<label>Outline smoothing <input id="photo-smooth" type="range" min="0.6" max="4" step="0.1" value="1"></label>
+<label class="check"><input id="photo-light" type="checkbox"> Light lettering</label>
+</div>
+<div class="toolbar"><canvas id="photo-mask-preview" aria-label="Traced outline preview" width="100" height="76"></canvas><button id="photo-add" type="button" disabled>Save glyph</button></div>
+</div></div>
+<p id="photo-status" class="subtle" role="status"></p>
+</dialog>
 <main><section class="editor">
 <nav id="steps" aria-label="Creation"><button data-step="1">1 · Texture</button><button data-step="3">2 · Refine</button><button data-step="0">3 · Alphabet</button><button data-step="2">4 · Extrusion</button><button data-step="4">5 · Export</button></nav>
 <section class="step-panel" data-panel="0"><h2>Full alphabet <span id="glyph-count">62 glyphs</span></h2>
 <label>Font <select id="font-family"></select></label>
 <label>Import font TTF / OTF / WOFF<input id="font-upload" type="file" accept=".ttf,.otf,.woff,font/ttf,font/otf"></label>
+<button id="photo-open" type="button">Create from a photo</button>
+<div id="photo-tools" class="photo-tools" hidden>
+<div id="photo-summary" class="subtle"></div>
+<div class="photo-legend"><span data-origin="captured">Photo</span><span data-origin="generated">Generated</span><span data-origin="missing">Missing</span></div>
+<label>Style guidance <input id="photo-direction" maxlength="500" placeholder="Keep the angular cuts and heavy strokes"></label>
+<div class="toolbar"><button id="photo-complete" type="button">Generate missing glyphs</button><button id="photo-cancel" type="button" hidden>Cancel generation</button></div>
+<fieldset id="photo-adjust" hidden>
+<legend id="photo-adjust-title">Selected glyph</legend>
+<div class="photo-adjust-grid">
+<label>Width (%) <input id="photo-width" type="number" min="50" max="150" value="100"></label>
+<label>Height (%) <input id="photo-height" type="number" min="50" max="150" value="100"></label>
+<label>Vertical offset <input id="photo-offset" type="number" min="-250" max="250" value="0"></label>
+</div>
+<div class="toolbar"><button id="photo-apply" type="button">Apply adjustments</button><button id="photo-generate-one" type="button">Generate selected glyph</button></div>
+</fieldset>
+<p id="photo-generation-status" class="subtle" role="status"></p>
+</div>
 <label>Weight <select id="font-weight"><option value="400">Regular 400</option><option value="700">Bold 700</option></select></label>
 <label class="check"><input id="font-italic" type="checkbox"> Italic</label>
 <label class="check"><input id="extra-accents" type="checkbox"> Accents (Extended Latin)</label>
@@ -86,4 +121,4 @@
 <div class="toolbar"><label class="check"><input id="lighting" type="checkbox" checked> Preview lighting</label><label>Ambient light <input id="ambient" type="range" min="0" max="2" step=".05" value="1.15"></label></div><div class="preview-foot"><span>Rotate: drag · zoom: wheel / pinch</span><span>WebGL2 · Real time</span></div>
 <h2 class="grid-title">Alphabet <span id="grid-count">62</span></h2>
 <div id="glyph-grid" class="glyph-grid" aria-label="Select a glyph"></div></section></main>
-<script type="module" src="./src/main.js?v=glyph1"></script></body></html>
+<script type="module" src="./src/main.js?v=photo1"></script></body></html>

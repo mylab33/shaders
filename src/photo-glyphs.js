@@ -194,3 +194,55 @@ export function outlineFont(outlines) {
     unitsPerEm:EM, ascender:1100, descender:-400, glyphs});
   return {font, name:PHOTO_FONT_NAME};
 }
+
+function letteringThreshold({data}) {
+  const counts=new Uint32Array(256);
+  let total=0;
+  for(let i=0;i<data.length;i+=4){
+    const gray=Math.round(.2126*data[i]+.7152*data[i+1]+.0722*data[i+2]);
+    counts[gray]++;
+    total+=gray;
+  }
+  const pixels=data.length/4;
+  let count=0, sum=0, best=-1, threshold=128;
+  for(let gray=0;gray<255;gray++){
+    count+=counts[gray];
+    sum+=gray*counts[gray];
+    if(!count||count===pixels)continue;
+    const dark=sum/count, light=(total-sum)/(pixels-count);
+    const separation=count*(pixels-count)*(dark-light)**2;
+    if(separation>best){
+      best=separation;
+      threshold=(dark+light)/2;
+    }
+  }
+  return threshold;
+}
+
+export function detectPhotoOutlines(image, detections) {
+  if(!Array.isArray(detections))throw Error('OpenAI returned an invalid lettering analysis.');
+  const outlines={};
+  for(const detection of detections.slice(0,160)){
+    const character=typeof detection?.character==='string'?detection.character.normalize('NFC'):'';
+    if(Array.from(character).length!==1||/[\p{C}\p{M}\s]/u.test(character)||outlines[character]?.source==='captured')continue;
+    try{
+      const {corners,light}=detection;
+      if(!Array.isArray(corners)||corners.length!==4||
+        !corners.every(point=>Array.isArray(point)&&point.length===2&&
+          point.every(value=>Number.isFinite(value)&&value>=0&&value<=1000)))throw Error('Invalid crop.');
+      const points=corners.map(([x,y])=>[x*(image.width-1)/1000,y*(image.height-1)/1000]);
+      const crop=rectifyPhoto(image,points,300);
+      const threshold=letteringThreshold(crop);
+      try{
+        outlines[character]=traceGlyph(crop,character,{threshold,light:light===true});
+      }catch{
+        // Reflections can invert a crop's contrast relative to the visual estimate.
+        outlines[character]=traceGlyph(crop,character,{threshold,light:light!==true});
+      }
+    }catch{
+      if(Object.hasOwn(outlines,character))continue;
+      try{outlines[character]=generatedGlyph(detection,character);}catch{}
+    }
+  }
+  return outlines;
+}

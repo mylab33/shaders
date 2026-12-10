@@ -6,9 +6,9 @@ import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {DEFAULT_SETTINGS,NEUTRAL_MATERIAL,characters,glyphId} from './format.js';
 import {FONT_OPTIONS,loadFont,parseFont,buildGeometry} from './geometry.js?v=glyph1';
 import {exportPackage,importMaterialArchive} from './package.js?v=archive1';
-import {initAI} from './ai.js?v=photo1';
-import {initPhotoEditor} from './photo-editor.js';
-import {outlineFont} from './photo-glyphs.js';
+import {initAI} from './ai.js?v=photo2';
+import {initPhotoEditor,isPhotoFile} from './photo-editor.js?v=photo2';
+import {outlineFont} from './photo-glyphs.js?v=photo2';
 
 const $=id=>document.getElementById(id);
 const status=$('status'),source=$('source'),sourceRefine=$('source-refine');
@@ -275,7 +275,14 @@ fontSelector.onchange=()=>{
  }else if(!fontSelector.value.startsWith('__'))chooseFont(fontSelector.value);
 };
 $('font-upload').onchange=async e=>{
- const file=e.target.files?.[0];if(!file||photoEditor.isGenerating()){e.target.value='';return;}
+ const file=e.target.files?.[0];
+ e.target.value='';
+ if(!file||photoEditor.isGenerating())return;
+ if(isPhotoFile(file)){
+  ++fontRequest;
+  await photoEditor.importImage(file);
+  return;
+ }
  try{
   if(file.size>16*1024*1024)throw Error('Font limited to 16 MB');
   const ticket=++fontRequest;
@@ -284,7 +291,7 @@ $('font-upload').onchange=async e=>{
   const data=parseFont(bytes,file.name);
   fontData=data;settings.family=data.name;fontSelector.value='__import__';loadedPackage=null;clearPhotoFont();
   await installGridFont(data);if(ticket!==fontRequest)return;clearCache();renderSelected();scheduleSave();
- }catch(error){announce(error.message,true);}finally{e.target.value='';}
+ }catch(error){announce(error.message,true);}
 };
 $('font-weight').onchange=()=>{
  const isInter=fontSelector.value.includes('/inter'),prefix=isInter?'Inter':'Roboto';
@@ -349,7 +356,7 @@ const ai=initAI({source,errors,compile,onBeforeChange:rememberShader,configurati
  fontName:fontData?.name,characters:glyphs.length,referenceUsed:Boolean($('reference-preview').src)}),
  onSuccess:()=>{sourceRefine.value=source.value;showStep(3);scheduleSave();}});
 const photoEditor=initPhotoEditor({targets:()=>glyphs,selected:()=>selected,onChange:setPhotoFont,ai,
- useMaterialReference:url=>{ai.useReference(url,'Rectified lettering photo · sent during material generation.');showStep(1);scheduleSave();}});
+ useMaterialReference:url=>{ai.useReference(url,'Lettering photo · sent during material generation.');showStep(1);scheduleSave();}});
 async function doExport(){
  const button=$('export-all'),progress=$('export-status');button.disabled=true;
  const temporary=[];

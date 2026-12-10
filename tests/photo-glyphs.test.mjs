@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {generatedGlyph, outlineFont, rectifyPhoto, traceGlyph} from '../src/photo-glyphs.js';
+import {detectPhotoOutlines, generatedGlyph, outlineFont, rectifyPhoto, traceGlyph} from '../src/photo-glyphs.js';
 import {buildGeometry, glyphShapes, parseFont} from '../src/geometry.js';
 import {DEFAULT_SETTINGS} from '../src/format.js';
 
@@ -47,4 +47,21 @@ test('generated contours reject invalid paths before entering the font', () => {
   assert.equal(glyph.source,'generated');
   assert.equal(glyphShapes(font,'A').shapes[0].holes.length,1);
   assert.throws(()=>generatedGlyph({advance:400,contours:[[[0,0],[10,10],[10,10]]]},'A'),/contour/);
+});
+
+
+test('extracts letters from OpenAI quadrilaterals and falls back to supplied outlines', () => {
+  const photo = image(120,80,(x,y)=>x>=15&&x<=52&&y>=13&&y<=66&&!(x>=25&&x<=43&&y>=24&&y<=55)?40:170);
+  const outlines = detectPhotoOutlines(photo,[
+    {character:'O',corners:[[65,85],[500,92],[510,920],[60,907]],light:true},
+    {character:'O',advance:400,contours:[[[45,0],[325,0],[325,700],[45,700]]]},
+    {character:'x',advance:500,contours:[[[50,0],[300,480],[450,480],[200,0]]]},
+    {character:'AB',corners:[]},
+    {character:'Y',corners:[[0,0],[1001,0],[1001,1000],[0,1000]],light:false}
+  ]);
+  assert.deepEqual(Object.keys(outlines),['O','x']);
+  assert.equal(outlines.O.source,'captured');
+  assert.equal(outlines.x.source,'generated');
+  assert.equal(glyphShapes(outlineFont(outlines).font,'O').shapes[0].holes.length,1);
+  assert.throws(()=>detectPhotoOutlines(photo,null),/invalid lettering analysis/);
 });

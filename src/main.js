@@ -1,12 +1,11 @@
 import {temporalSettings,advanceTime,temporalSample,temporalContract} from './temporal.js';
 import {convertShader} from './import-shader.js';
 
-import JSZip from 'jszip';
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {DEFAULT_SETTINGS,NEUTRAL_MATERIAL,characters,glyphId} from './format.js';
 import {FONT_OPTIONS,loadFont,parseFont,buildGeometry} from './geometry.js?v=glyph1';
-import {download,glbForGeometry,exportPackage,importPackage} from './package.js';
+import {exportPackage,importMaterialArchive} from './package.js?v=archive1';
 import {initAI} from './ai.js?v=photo1';
 import {initPhotoEditor} from './photo-editor.js';
 import {outlineFont} from './photo-glyphs.js';
@@ -391,25 +390,35 @@ function renderTexture(){
 }
 
 $('texture-shape').onchange=renderTexture;
-function materialParameters(){readControls();return {baseColor:settings.baseColor,palette:settings.palette,style:settings.style,scale:settings.scale,animation:settings.animation,speed:settings.speed,...temporalSettings(settings),temporal:temporalContract(settings),front:settings.front,back:settings.back,side:settings.side,seamless:$('seamless').checked};}
-function validSource(){if(source.value!==activeSource||errors.textContent)throw Error('Fix GLSL before exporting.');return activeSource;}
-async function materialAction(fn){try{await fn();$('export-status').textContent='Operation complete.';}catch(e){$('export-status').textContent=e.message;$('import-status').textContent=e.message;announce(e.message,true);}}
+let materialImportRequest=0;
 $('material-file').onchange=async e=>{
  const file=e.target.files[0];if(!file)return;
- await materialAction(async()=>{
- if(file.size>2*1024*1024)throw Error('Material limited to 2 MB.');
- let code,params={};
- if(/\.(glsl|frag|fs|txt)$/i.test(file.name))code=await file.text();
- else{const zip=await JSZip.loadAsync(await file.arrayBuffer());const manifest=JSON.parse(await zip.file('manifest.json').async('string'));
- if(manifest.format!=='vxmat'||manifest.version!==1)throw Error('VXMAT v1 required.');
- code=await zip.file('materials/surface.glsl').async('string');params=JSON.parse(await zip.file('materials/parameters.json').async('string'));}
- params={...params,...params.temporal};
- const converted=convertShader(code);code=converted.code;checkShader(code);
- for(const key of ['baseColor','palette','style','scale','animation','speed','duration','loop','phaseMode','phaseSpread','front','back','side'])if(typeof params[key]===typeof settings[key])settings[key]=params[key];
- $('seamless').checked=params.seamless===true;settings={...settings,...temporalSettings(settings)};clock=0;playing=false;writeControls();source.value=code;compile();updateUniforms();showStep(3);scheduleSave();
- });e.target.value='';
+ e.target.value='';
+ const request=++materialImportRequest,session=sessionId;
+ const isCurrent=()=>request===materialImportRequest&&session===sessionId&&!restoring;
+ const status=$('import-status');status.textContent='Reading '+file.name+'…';
+ try{
+  const isSource=/\.(glsl|frag|fs|txt)$/i.test(file.name);
+  if(isSource&&file.size>2*1024*1024)throw Error('GLSL source limited to 2 MB.');
+  const material=isSource?{source:await file.text(),settings:{}}:await importMaterialArchive(await file.arrayBuffer());
+  if(!isCurrent())return;
+  const converted=convertShader(material.source);checkShader(converted.code);
+  const params=material.settings;
+  for(const key of ['baseColor','palette','style','scale','animation','speed','duration','loop','phaseMode','phaseSpread','front','back','side']){
+   if(typeof params[key]===typeof settings[key])settings[key]=params[key];
+  }
+  $('seamless').checked=params.seamless===true;
+  settings={...settings,...temporalSettings(settings)};clock=0;playing=false;
+  const old=activeSource;
+  writeControls();source.value=converted.code;compile();rememberShader(old);updateUniforms();showStep(3);scheduleSave();
+  status.textContent=(material.format||converted.format)+' material imported.';
+  announce(status.textContent);
+ }catch(error){
+  if(isCurrent()){status.textContent=error.message;announce(error.message,true);}
+ }
 };
 $('import-paste').onclick=async()=>{
+ ++materialImportRequest;
  try{const result=convertShader($('external-source').value);checkShader(result.code);const old=activeSource;source.value=result.code;compile();rememberShader(old);showStep(3);scheduleSave();$('import-status').textContent=result.format+' imported successfully.';}
  catch(e){$('import-status').textContent=e.message;}
 };
@@ -448,6 +457,7 @@ async function switchSession(id){
  shaderHistory.splice(0,shaderHistory.length,...(record?.history||[]));undo.disabled=!shaderHistory.length;
  const defaults={'custom-chars':'','texture-shape':'Plane',seamless:false,'ai-prompt':'','refine-prompt':'',lighting:true,ambient:'1.15','ai-effort':'medium','photo-direction':''};
  for(const key of sessionFields){const el=$(key),value=record?.fields?.[key]??defaults[key];if(el.type==='checkbox')el.checked=value;else el.value=value;}
+ ++materialImportRequest;$('import-status').textContent='';
  $('reference-clear').click();fontData=null;photoOutlines=null;photoDraft=record?.photoDraft||null;clearCache();writeControls();
  photoEditor.resetWorkspace();photoEditor.restore(photoDraft,record?.photoActive);updateFontControls();
  if(record?.photoActive&&photoDraft)setPhotoFont(photoDraft);

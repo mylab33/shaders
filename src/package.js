@@ -42,14 +42,54 @@ export async function exportPackage({glyphs,geometryFor,settings,fontData,source
   const name=full?'alphabet-vxa-v1.zip':glyphId(glyphs[0])+'.vxa.zip';
   download(await zip.generateAsync({type:'blob',compression:'DEFLATE',compressionOptions:{level:5}}),name);
 }
+async function readManifest(zip) {
+  const file=zip.file('manifest.json');
+  if(!file)throw Error('Missing manifest.json');
+  return JSON.parse(await file.async('string'));
+}
+
+async function readMaterial(zip, descriptor) {
+  const shader=zip.file(assertSafePath(descriptor.source));
+  if(!shader)throw Error('Missing GLSL source');
+  const params=descriptor.parameters?zip.file(assertSafePath(descriptor.parameters)):null;
+  const [source,parameters]=await Promise.all([
+    shader.async('string'),
+    params?params.async('string').then(JSON.parse):{}
+  ]);
+  return {source,parameters};
+}
+
+export async function importMaterialArchive(file) {
+  const zip=await JSZip.loadAsync(file);
+  const manifest=await readManifest(zip);
+  if(manifest?.version!==1)throw Error('Use a ShaderLab VXA v1 or VXMAT v1 archive.');
+  if(manifest.format==='vxmat'){
+    const {source,parameters}=await readMaterial(zip,{
+      source:manifest.source??'materials/surface.glsl',
+      parameters:manifest.parameters??'materials/parameters.json'
+    });
+    return {source,settings:{...parameters,...parameters?.temporal},format:'VXMAT'};
+  }
+  if(manifest.format!=='voxen-alphabet')throw Error('Use a ShaderLab VXA v1 or VXMAT v1 archive.');
+  validateManifest(manifest);
+  const {source,parameters}=await readMaterial(zip,manifest.material??{source:''});
+  const settings={...manifest.settings,...parameters};
+  for(const [key,value] of Object.entries({
+    baseColor:parameters?.uniforms?.uPrimary,
+    scale:parameters?.uniforms?.uScale,
+    front:parameters?.faceColors?.front,
+    back:parameters?.faceColors?.back,
+    side:parameters?.faceColors?.side??parameters?.uniforms?.uSecondary
+  })){
+    if(value!==undefined)settings[key]=value;
+  }
+  return {source,settings:{...settings,...parameters?.temporal},format:'VXA'};
+}
+
 export async function importPackage(file) {
   const zip=await JSZip.loadAsync(file);
-  const manifestFile=zip.file('manifest.json');
-  if(!manifestFile)throw Error('Missing manifest.json');
-  const manifest=validateManifest(JSON.parse(await manifestFile.async('string')));
-  const materialFile=assertSafePath(manifest.material?.source||'');
-  const shader=zip.file(materialFile);if(!shader)throw Error('Missing GLSL source');
-  const params=zip.file(assertSafePath(manifest.material?.parameters||''));
+  const manifest=validateManifest(await readManifest(zip));
+  const material=await readMaterial(zip,manifest.material??{source:''});
   const fontFile=manifest.font?.file?zip.file(manifest.font.file):null;
   const geometry=new Map();
   for(const g of manifest.glyphs)if(!zip.file(g.file))throw Error('Missing '+g.file);
@@ -61,7 +101,6 @@ export async function importPackage(file) {
     if(!mesh)throw Error('GLB has no mesh');
     const result=mesh.geometry.clone();geometry.set(id,result);return result;
   }
-  return {manifest,source:await shader.async('string'),
-    parameters:params?JSON.parse(await params.async('string')):{},
+  return {manifest,...material,
     font:fontFile?await fontFile.async('arraybuffer'):null,readGeometry};
 }

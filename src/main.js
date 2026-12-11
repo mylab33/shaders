@@ -321,29 +321,14 @@ for(const id of ['base-color','palette','texture-style','speed','duration','phas
    syncPlayback();updateUniforms();
  });
 }
-const timeline=$('timeline');
-let scrubbing;
-function syncTimeline(){
- timeline.max=String(settings.duration);timeline.value=String(clock);
+function updatePlaybackTime(){
  $('time-value').textContent=clock.toFixed(2)+' / '+Number(settings.duration).toFixed(2)+' s';
 }
 function syncPlayback(){
  $('speed-value').textContent=settings.speed+'×';
- syncTimeline();
+ updatePlaybackTime();
 }
-timeline.onpointerdown=event=>{scrubbing=event.pointerId;};
-for(const type of ['pointerup','pointercancel']){
- window.addEventListener(type,event=>{
-  if(scrubbing===event.pointerId){scrubbing=undefined;previous=performance.now();}
- });
-}
-timeline.oninput=()=>{
- clock=Number(timeline.value);previous=performance.now();updateUniforms();syncTimeline();
-};
-document.addEventListener('visibilitychange',()=>{
- previous=performance.now();
- if(document.hidden)scrubbing=undefined;
-});
+document.addEventListener('visibilitychange',()=>{previous=performance.now();});
 const preview=$('preview'),fullscreenButton=$('preview-fullscreen');
 let expandedPreview=false;
 function syncFullscreen(){
@@ -375,9 +360,9 @@ document.addEventListener('keydown',event=>{
 });
 function frame(now){
  const dt=document.hidden?0:Math.max(0,(now-previous)/1000);previous=now;
- if(settings.speed>0&&scrubbing===undefined){
+ if(settings.speed>0){
   clock=advanceTime(clock,dt,settings);
-  syncTimeline();updateUniforms();
+  updatePlaybackTime();updateUniforms();
  }
  const width=Math.max(2,Math.floor(canvas.clientWidth)),height=Math.max(2,Math.floor(canvas.clientHeight));
  const pixelRatio=Math.min(window.devicePixelRatio||1,2);
@@ -391,7 +376,7 @@ const shaderHistory=[];
 const undo=$('undo-refine');
 function rememberShader(code){if(code!==activeSource){try{checkShader(code);shaderHistory.push(code);if(shaderHistory.length>50)shaderHistory.shift();undo.disabled=false;}catch{}}}
 undo.onclick=()=>{if(!shaderHistory.length||document.querySelector('[aria-busy=true]'))return;source.value=shaderHistory.pop();compile();undo.disabled=!shaderHistory.length;};
-const ai=initAI({source,errors,compile,onBeforeChange:rememberShader,configuration:()=>({...settings,temporal:temporalContract(settings),mode:creationMode,seamless:$('seamless').checked,previewShape:$('texture-shape').value,
+const ai=initAI({source,errors,compile,onBeforeChange:rememberShader,configuration:()=>({...settings,temporal:temporalContract(settings),mode:creationMode,seamless:settings.seamless===true,previewShape:'Plane',
  fontName:fontData?.name,characters:glyphs.length,referenceUsed:Boolean($('reference-preview').src)}),
  onSuccess:()=>{sourceRefine.value=source.value;showStep(3);scheduleSave();}});
 const photoEditor=initPhotoEditor({targets:()=>glyphs,selected:()=>selected,onChange:setPhotoFont,ai,
@@ -407,7 +392,7 @@ async function doExport(){
   if(missing)throw Error(missing+' glyphs are missing. Complete the Alphabet before exporting.');
  }
  if(source.value!==activeSource||errors.textContent)throw Error('Fix GLSL before exporting.');
- readControls();const snapshot={...settings,seamless:$('seamless').checked};
+ readControls();const snapshot={...settings,seamless:settings.seamless===true};
  const exportFont=fontData;
  const exportGeometry=character=>buildGeometry(exportFont.font,character,snapshot);
  await exportPackage({glyphs:[...glyphs],geometryFor:exportGeometry,disposeGeometry:true,settings:snapshot,fontData:exportFont,source:activeSource,full:true,onProgress:(done,total)=>{button.textContent='Exporting… '+done+'/'+total;}});
@@ -425,13 +410,11 @@ if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catc
 function renderTexture(){
  if(mesh)scene.remove(mesh);
  textureGeometry?.dispose();
- const shape=$('texture-shape').value;
- textureGeometry=shape==='Sphere'?new THREE.SphereGeometry(.65,48,32):shape==='Cube'?new THREE.BoxGeometry(1,1,1):shape==='Cylinder'?new THREE.CylinderGeometry(.5,.5,1.2,48):new THREE.PlaneGeometry(1.4,1.4);
+ textureGeometry=new THREE.PlaneGeometry(1.4,1.4);
  mesh=new THREE.Mesh(textureGeometry,activeMaterials[0]);scene.add(mesh);updateUniforms();
- $('selected-title').textContent='Texture · '+shape;
+ $('selected-title').textContent='Texture · Plane';
 }
 
-$('texture-shape').onchange=renderTexture;
 let materialImportRequest=0;
 $('material-file').onchange=async e=>{
  const file=e.target.files[0];if(!file)return;
@@ -449,7 +432,7 @@ $('material-file').onchange=async e=>{
   for(const key of ['baseColor','palette','style','scale','duration','phaseMode','phaseSpread','front','back','side']){
    if(typeof params[key]===typeof settings[key])settings[key]=params[key];
   }
-  $('seamless').checked=params.seamless===true;
+  settings.seamless=params.seamless===true;
   const hasPlayback=typeof params.speed==='number'||typeof params.animation==='string';
   const playback=hasPlayback?restoreTemporalSettings({...settings,speed:params.speed,animation:params.animation}):temporalSettings(settings);
   settings={...settings,...playback};clock=0;previous=performance.now();
@@ -468,13 +451,13 @@ $('import-paste').onclick=async()=>{
 };
 
 
-$('texture-options').hidden=false;$('texture-editor').hidden=false;
+$('texture-editor').hidden=false;
 $('export-heading').textContent='Export Full';
 $('export-description').textContent='Complete ZIP: all glyph GLBs, shared GLSL material, parameters, source font and manifest.';
 const dbPromise=new Promise((resolve,reject)=>{const r=indexedDB.open('shaderlab-sessions',1);r.onupgradeneeded=()=>r.result.createObjectStore('sessions',{keyPath:'id'});r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
 const draftId='working-draft';
 let restoring=true,saving=false,saveAgain=false,saveTimer;
-const draftFields=['custom-chars','texture-shape','seamless','ai-prompt','refine-prompt','ai-effort','photo-direction'];
+const draftFields=['custom-chars','ai-prompt','refine-prompt','ai-effort','photo-direction'];
 function dbOp(mode,fn){return dbPromise.then(db=>new Promise((resolve,reject)=>{const tx=db.transaction('sessions',mode),r=fn(tx.objectStore('sessions'));tx.oncomplete=()=>resolve(r.result);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error); }));}
 function snapshot(){
  readControls();
@@ -509,6 +492,7 @@ async function restoreDraft(){
   }
   if(record){
    settings={...DEFAULT_SETTINGS,...record.settings,...restoreTemporalSettings(record.settings)};
+   settings.seamless=(record.settings?.seamless??record.fields?.seamless)===true;
    glyphs=record.glyphs||characters();
    selected=record.selected||'A';
    shaderHistory.push(...(record.history||[]));

@@ -90,7 +90,7 @@ function makeMaterials(code){
   glslVersion:THREE.GLSL3,vertexShader:VERTEX,fragmentShader:fragment(code),
   transparent:true,side:THREE.DoubleSide,
   uniforms:{
-   uAmbient:{value:Number($('ambient').value)},uLighting:{value:$('lighting').checked?1:0},iTime:{value:0},u_time:{value:0},u_phase:{value:0},uScale:{value:Number(settings.scale)},
+   uAmbient:{value:1.15},uLighting:{value:1},iTime:{value:0},u_time:{value:0},u_phase:{value:0},uScale:{value:Number(settings.scale)},
    uPrimary:{value:new THREE.Color(settings.baseColor)},uSecondary:{value:new THREE.Color(settings.side)},
    uFaceTint:{value:new THREE.Color([settings.front,settings.back,settings.side][index])}
   }
@@ -466,7 +466,6 @@ $('import-paste').onclick=async()=>{
  try{const result=convertShader($('external-source').value);checkShader(result.code);const old=activeSource;source.value=result.code;compile();rememberShader(old);showStep(3);scheduleSave();$('import-status').textContent=result.format+' imported successfully.';}
  catch(e){$('import-status').textContent=e.message;}
 };
-for(const id of ['lighting','ambient'])$(id).oninput=()=>{for(const mat of activeMaterials){mat.uniforms.uAmbient.value=Number($('ambient').value);mat.uniforms.uLighting.value=$('lighting').checked?1:0;}};
 
 
 $('texture-options').hidden=false;$('texture-editor').hidden=false;
@@ -475,7 +474,7 @@ $('export-description').textContent='Complete ZIP: all glyph GLBs, shared GLSL m
 const dbPromise=new Promise((resolve,reject)=>{const r=indexedDB.open('shaderlab-sessions',1);r.onupgradeneeded=()=>r.result.createObjectStore('sessions',{keyPath:'id'});r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
 const draftId='working-draft';
 let restoring=true,saving=false,saveAgain=false,saveTimer;
-const draftFields=['custom-chars','texture-shape','seamless','ai-prompt','refine-prompt','lighting','ambient','ai-effort','photo-direction'];
+const draftFields=['custom-chars','texture-shape','seamless','ai-prompt','refine-prompt','ai-effort','photo-direction'];
 function dbOp(mode,fn){return dbPromise.then(db=>new Promise((resolve,reject)=>{const tx=db.transaction('sessions',mode),r=fn(tx.objectStore('sessions'));tx.oncomplete=()=>resolve(r.result);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error); }));}
 function snapshot(){
  readControls();

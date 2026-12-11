@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {TransformControls} from 'three/addons/controls/TransformControls.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-import {importPackage} from './package.js?v=scenes1';
+import {importPackage} from './package.js?v=import-formats1';
 import {DEFAULT_SETTINGS} from './format.js?v=edges1';
 import {restoreTemporalSettings, temporalSample} from './temporal.js?v=speed1';
 

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import JSZip from 'jszip';
 import {buildSceneArchive, newObject, newScene, openScene, validateScene} from '../src/scene-project.js';
 
 test('scene archive preserves portable scene data and binary assets', async () => {
@@ -24,4 +25,12 @@ test('scene rejects unsafe asset IDs, references of the wrong type and reversed 
   assert.throws(() => validateScene(scene), /Missing asset/);
   scene.objects[0] = newObject('audio', {asset:'horn', volume:1, start:2, end:1});
   assert.throws(() => validateScene(scene), /out of range/);
+});
+
+test('opening a scene explains wrong files and wrong ZIP types', async () => {
+  await assert.rejects(openScene(new File(['glTF'], 'model.glb')), /scene ZIP.*not a ZIP/);
+  const zip = new JSZip();
+  zip.file('manifest.json', JSON.stringify({format:'voxen-alphabet', version:1}));
+  const bytes = await zip.generateAsync({type:'uint8array'});
+  await assert.rejects(openScene(new File([bytes], 'alphabet.zip')), /Export scene ZIP/);
 });

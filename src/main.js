@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {DEFAULT_SETTINGS,NEUTRAL_MATERIAL,characters,glyphId} from './format.js?v=edges1';
 import {FONT_OPTIONS,loadFont,parseFont,buildGeometry,buildPreviewEdges} from './geometry.js?v=edges1';
-import {buildAlphabetArchive,exportPackage,importMaterialArchive} from './package.js?v=scenes1';
+import {buildAlphabetArchive,exportPackage,readFontFile,readMaterialFile} from './package.js?v=import-formats1';
 import {initSceneEditor} from './scene-editor.js';
 import {initAI} from './ai.js?v=local-files1';
 import {initPhotoEditor,isPhotoFile} from './photo-editor.js?v=local-files1';
@@ -323,15 +323,14 @@ $('font-file').onchange=async e=>{
   return;
  }
  photoEditor.clearSelection();
+ const ticket=++fontRequest;
  try{
-  if(file.size>16*1024*1024)throw Error('Font limited to 16 MB');
-  const ticket=++fontRequest;
-  const bytes=await file.arrayBuffer();
+  const {bytes,name}=await readFontFile(file);
   if(ticket!==fontRequest||photoEditor.isGenerating())return;
-  const data=parseFont(bytes,file.name);
+  const data=parseFont(bytes,name);
   fontData=data;settings.family=data.name;fontSelector.value='__import__';loadedPackage=null;clearPhotoFont();
   await installGridFont(data);if(ticket!==fontRequest)return;clearCache();renderSelected();scheduleSave();
-  announce(file.name+' imported.');
+  announce(data.name+' imported.');
  }catch(error){if(ticket===fontRequest)announce(error.message,true);}
 };
 $('font-weight').onchange=()=>{
@@ -494,9 +493,7 @@ $('material-file').onchange=async e=>{
  const isCurrent=()=>request===materialImportRequest;
  const status=$('import-status');status.textContent='Reading '+file.name+'…';
  try{
-  const isSource=/\.(glsl|frag|fs|txt)$/i.test(file.name);
-  if(isSource&&file.size>2*1024*1024)throw Error('GLSL source limited to 2 MB.');
-  const material=isSource?{source:await file.text(),settings:{}}:await importMaterialArchive(await file.arrayBuffer());
+  const material=await readMaterialFile(file);
   if(!isCurrent())return;
   const converted=convertShader(material.source);checkShader(converted.code);
   const params=material.settings;

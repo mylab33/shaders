@@ -35,7 +35,15 @@ async function readPhoto(file) {
 
 export function initPhotoEditor({targets,selected,onChange,ai,useMaterialReference}) {
   const $=id=>document.getElementById(id),status=$('photo-generation-status');
-  let outlines={},active=false,generating,editCharacter,reference;
+  const convert=$('photo-convert');
+  let outlines={},active=false,generating,editCharacter,reference,selectedFile;
+
+  function clearSelection() {
+    if(!selectedFile)return;
+    selectedFile=undefined;
+    message('');
+    syncControls();
+  }
 
   function message(text,error=false) {
     status.textContent=text;
@@ -60,6 +68,8 @@ export function initPhotoEditor({targets,selected,onChange,ai,useMaterialReferen
     $('photo-summary').textContent=captured+' from photos · '+(total-captured)+' generated · '+missing+' missing';
     $('photo-complete').disabled=busy||!missing||!total;
     $('photo-cancel').hidden=!busy;
+    convert.hidden=!selectedFile;
+    convert.disabled=busy;
     $('photo-reference').hidden=!reference;
     $('photo-reference').disabled=busy;
     for(const id of ['font-family','font-upload','extra-accents','extra-punctuation','custom-chars'])$(id).disabled=busy;
@@ -103,7 +113,7 @@ export function initPhotoEditor({targets,selected,onChange,ai,useMaterialReferen
     try{
       message('Connecting to OpenAI…');
       if(!await ai.waitForKey(signal)){
-        message(signal.aborted?'Conversion canceled.':'Connect OpenAI and select the image again.');
+        message(signal.aborted?'Conversion canceled.':'Connect OpenAI to convert the photo.');
         return;
       }
       await operation(signal,count=>{completed+=count;});
@@ -162,27 +172,37 @@ export function initPhotoEditor({targets,selected,onChange,ai,useMaterialReferen
   };
   $('photo-cancel').onclick=()=>generating?.abort();
 
+  convert.onclick=()=>{
+    const file=selectedFile;
+    if(!file)return;
+    return run(async(signal,count)=>{
+      message('Reading '+file.name+'…');
+      const {pixels,image}=await readPhoto(file);
+      signal.throwIfAborted();
+      message('OpenAI is identifying the lettering…');
+      const notes=$('photo-direction').value.trim();
+      const result=await ai.analyzeLettering(image,notes,AbortSignal.any([signal,AbortSignal.timeout(180000)]));
+      signal.throwIfAborted();
+      const detected=detectPhotoOutlines(pixels,result);
+      const characters=Object.keys(detected);
+      if(!characters.length)throw Error('No usable lettering found. Try a tighter photo with clearer contrast.');
+      update(detected,characters[0]);
+      reference=image;
+      selectedFile=undefined;
+      syncControls();
+      count(characters.length);
+      await complete(missingGlyphs(),signal,count);
+    });
+  };
+
   return {
     syncControls,
     isGenerating:()=>Boolean(generating),
-    importImage(file){
-      return run(async(signal,count)=>{
-        message('Reading '+file.name+'…');
-        const {pixels,image}=await readPhoto(file);
-        signal.throwIfAborted();
-        message('OpenAI is identifying the lettering…');
-        const notes=$('photo-direction').value.trim();
-        const result=await ai.analyzeLettering(image,notes,AbortSignal.any([signal,AbortSignal.timeout(180000)]));
-        signal.throwIfAborted();
-        const detected=detectPhotoOutlines(pixels,result);
-        const characters=Object.keys(detected);
-        if(!characters.length)throw Error('No usable lettering found. Try a tighter photo with clearer contrast.');
-        update(detected,characters[0]);
-        reference=image;
-        syncControls();
-        count(characters.length);
-        await complete(missingGlyphs(),signal,count);
-      });
+    clearSelection,
+    selectImage(file){
+      selectedFile=file;
+      message(file.name+' selected.');
+      syncControls();
     },
     restore(value,enabled=Boolean(value)){
       outlines=value||{};
@@ -192,6 +212,7 @@ export function initPhotoEditor({targets,selected,onChange,ai,useMaterialReferen
     },
     resetWorkspace(){
       reference=undefined;
+      selectedFile=undefined;
       message('');
       syncControls();
     }

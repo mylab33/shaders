@@ -1,3 +1,5 @@
+import {isPhotoFile} from './photo-editor.js?v=local-files1';
+
 const MODEL = 'gpt-6.2-sol';
 const OUTLINE_FORMAT = 'An outline has advance 100–1800 and contours containing 3–160 distinct [x,y] integer vertices each. Close contours implicitly and preserve holes. Avoid overlaps and self-intersections. Use units per em 1000, Y up, baseline 0, cap height around 700, x-height around 480. Coordinates x -100–1800 and y -400–1100.';
 
@@ -72,7 +74,7 @@ export function initAI({source,errors,compile,configuration,onSuccess,onBeforeCh
    const ticket=revision;loading=true;clear.hidden=false;$('reference-status').textContent='Loading image…';
    let url;
    try {
-     if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>20*1024*1024)throw Error('PNG, JPEG or WebP up to 20 MB.');
+     if(!isPhotoFile(file)||file.size>20*1024*1024)throw Error('PNG, JPEG or WebP up to 20 MB.');
      url=URL.createObjectURL(file);const img=new Image();img.src=url;await img.decode();
      if(ticket!==revision)return;
      const size=Math.min(1,1024/Math.max(img.naturalWidth,img.naturalHeight));

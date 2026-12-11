@@ -68,7 +68,7 @@
 <div class="toolbar"><button id="ai-test">Test key</button><button id="ai-clear">Disconnect</button></div></details></div></section>
 <section class="step-panel" data-panel="2" hidden><h2>Real geometry</h2>
 <label>Extrusion <select id="extrusion"><option>Flat</option><option>Linear</option><option>Bevel</option><option>Inflated</option><option>Twist</option><option>Outline</option><option>Taper</option><option>Sweep</option><option>Stepped</option><option>Layered</option><option>Fluted</option><option>Balloon</option></select></label>
-<div class="parameters"><label data-for="depth">Depth <input id="depth" type="number" min=".001" max="2" step=".01" value=".24"></label>
+<div class="parameters"><label data-for="depth">Depth <input id="depth" type="number" min=".001" max="2" step=".001" value=".10"></label>
 <label data-for="bevel">Bevel <input id="bevel" type="number" min="0" max=".2" step=".005" value=".04"></label>
 <label data-for="radius">Radius <input id="radius" type="number" min=".002" max=".4" step=".005" value=".06"></label>
 <label data-for="segments">Segments <input id="segments" type="number" min="2" max="32" step="1" value="8"></label>
@@ -85,6 +85,10 @@
 <label data-modes="Fluted">Grooves <input id="flute-count" data-profile="fluteCount" type="number" min="4" max="24" step="1" value="14"></label>
 <label data-modes="Fluted">Groove depth (%) <input id="flute-depth" data-profile="fluteDepth" type="number" min="1" max="28" step="1" value="14"></label>
 <label data-modes="Balloon">Puff (%) <input id="balloon-puff" data-profile="balloonPuff" type="number" min="5" max="80" step="1" value="60"></label></div>
+<div class="toolbar">
+<label class="check"><input id="preview-edges" type="checkbox"> Show preview edges</label>
+<label>Edge color <input id="preview-edge-color" type="color" value="#9ce7e1" disabled></label>
+</div>
 <h3>GLB fallback face colors</h3><div class="colors">
 <label>Front<input id="front" type="color" value="#bcbcbc"></label>
 <label>Back<input id="back" type="color" value="#888888"></label>
@@ -118,4 +122,4 @@
 <div class="preview-foot"><span>Rotate: drag · zoom: wheel / pinch</span><span id="fullscreen-help">Fullscreen: double-click, double-tap or Enter</span></div>
 <h2 class="grid-title">Alphabet <span id="grid-count">62</span></h2>
 <div id="glyph-grid" class="glyph-grid" aria-label="Select a glyph"></div></section></main>
-<script type="module" src="./src/main.js?v=gesture1"></script></body></html>
+<script type="module" src="./src/main.js?v=edges1"></script></body></html>

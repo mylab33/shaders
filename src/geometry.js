@@ -1,7 +1,7 @@
 
 import * as THREE from 'three';
 import opentype from 'opentype.js';
-import {DEFAULT_SETTINGS} from './format.js?v=profiles1';
+import {DEFAULT_SETTINGS} from './format.js?v=edges1';
 import {buildProfileGeometry,PROFILE_MODES} from './extrusions.js?v=profiles1';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -108,7 +108,7 @@ export function buildGeometry(font,char,settings) {
   const {shapes,contours}=glyphShapes(font,char);
   if(!shapes.length)throw Error('No outline for '+char);
   const mode=settings.extrusion,profiled=PROFILE_MODES.includes(mode);
-  const depth=Math.max(.001,Number(settings.depth)||.24),radius=Math.max(.002,Number(settings.radius)||.06);
+  const depth=Math.max(.001,Number(settings.depth)||DEFAULT_SETTINGS.depth),radius=Math.max(.002,Number(settings.radius)||.06);
   const segments=Math.max(2,Math.min(32,Math.round(Number(settings.segments)||8)));
   let g;
   if(mode==='Flat'){
@@ -156,4 +156,28 @@ export function buildGeometry(font,char,settings) {
   }
   if(g.index)g=g.toNonIndexed();
   const assigned=assignMaterials(g,mode,profiled);assigned.computeBoundingSphere();return assigned;
+}
+
+
+export function buildPreviewEdges(geometry) {
+  const creases=new THREE.EdgesGeometry(geometry,35);
+  const caps=geometry.groups.filter(group=>group.materialIndex!==2);
+  if(caps.length===0||caps.length===geometry.groups.length)return creases;
+
+  // Extract cap borders even where rounded walls meet the face without a crease.
+  const position=geometry.getAttribute('position');
+  const capPositions=new Float32Array(caps.reduce((count,group)=>count+group.count,0)*3);
+  let offset=0;
+  for(const {start,count} of caps){
+    capPositions.set(position.array.subarray(start*3,(start+count)*3),offset);
+    offset+=count*3;
+  }
+  const capGeometry=new THREE.BufferGeometry();
+  capGeometry.setAttribute('position',new THREE.BufferAttribute(capPositions,3));
+  const capEdges=new THREE.EdgesGeometry(capGeometry,180);
+  const result=mergeGeometries([creases,capEdges]);
+  capGeometry.dispose();
+  capEdges.dispose();
+  creases.dispose();
+  return result;
 }

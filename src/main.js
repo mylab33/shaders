@@ -3,8 +3,8 @@ import {convertShader} from './import-shader.js';
 
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
-import {DEFAULT_SETTINGS,NEUTRAL_MATERIAL,characters,glyphId} from './format.js?v=speed1';
-import {FONT_OPTIONS,loadFont,parseFont,buildGeometry} from './geometry.js?v=profiles1';
+import {DEFAULT_SETTINGS,NEUTRAL_MATERIAL,characters,glyphId} from './format.js?v=edges1';
+import {FONT_OPTIONS,loadFont,parseFont,buildGeometry,buildPreviewEdges} from './geometry.js?v=edges1';
 import {exportPackage,importMaterialArchive} from './package.js?v=speed1';
 import {initAI} from './ai.js?v=speed1';
 import {initPhotoEditor,isPhotoFile} from './photo-editor.js?v=photo2';
@@ -17,6 +17,8 @@ let creationMode='texture',textureGeometry=null;
 let settings={...DEFAULT_SETTINGS},glyphs=characters(),selected='A';
 let photoOutlines=null,photoDraft=null;
 let fontData=null,geometryCache=new Map(),loadedPackage=null,fontRequest=0;
+let previewEdges=null;
+const edgeMaterial=new THREE.LineBasicMaterial({transparent:true,depthWrite:false,toneMapped:false});
 let activeSource=NEUTRAL_MATERIAL,activeMaterials=[],mesh=null,step=0,clock=0,previous=performance.now();
 source.value=NEUTRAL_MATERIAL;sourceRefine.value=source.value;
 
@@ -90,6 +92,7 @@ function makeMaterials(code){
  return [0,1,2].map((index)=>new THREE.ShaderMaterial({
   glslVersion:THREE.GLSL3,vertexShader:VERTEX,fragmentShader:fragment(code),
   transparent:true,side:THREE.DoubleSide,
+  polygonOffset:Boolean(previewEdges),polygonOffsetFactor:1,polygonOffsetUnits:1,
   uniforms:{
    uAmbient:{value:1.15},uLighting:{value:1},iTime:{value:0},u_time:{value:0},u_phase:{value:0},uScale:{value:Number(settings.scale)},
    uPrimary:{value:new THREE.Color(settings.baseColor)},uSecondary:{value:new THREE.Color(settings.side)},
@@ -157,6 +160,7 @@ function writeControls(){
   const element=$(id);if(element.type==='checkbox')element.checked=Boolean(value);else element.value=value;
  }
  for(const input of profileControls)input.value=settings[input.dataset.profile];
+ $('preview-edge-color').disabled=!$('preview-edges').checked;
  $('texture-scale-value').textContent=Number(settings.scale).toFixed(1);
  updateParameters();updateSpeedLabel();
 }
@@ -171,7 +175,29 @@ function updateParameters(){
      (key==='segments'&&mode==='Flat');
  }
 }
+function removePreviewEdges(){
+ if(!previewEdges)return;
+ previewEdges.removeFromParent();
+ previewEdges.geometry.dispose();
+ previewEdges=null;
+ for(const material of activeMaterials)material.polygonOffset=false;
+}
+function updatePreviewEdges(){
+ const enabled=$('preview-edges').checked,color=$('preview-edge-color');
+ color.disabled=!enabled;
+ if(!enabled||creationMode==='texture'||!mesh){removePreviewEdges();return;}
+ edgeMaterial.color.set(color.value);
+ if(previewEdges)return;
+ previewEdges=new THREE.LineSegments(buildPreviewEdges(mesh.geometry),edgeMaterial);
+ previewEdges.renderOrder=1;
+ mesh.add(previewEdges);
+ for(const material of activeMaterials)material.polygonOffset=true;
+}
+$('preview-edges').addEventListener('change',updatePreviewEdges);
+$('preview-edge-color').addEventListener('input',updatePreviewEdges);
+
 function clearCache(){
+ removePreviewEdges();
  if(mesh){scene.remove(mesh);mesh=null;}
  for(const geometry of geometryCache.values())geometry.dispose();
  geometryCache.clear();
@@ -187,6 +213,7 @@ async function renderSelected(){
   if(creationMode==='texture'){renderTexture();return;}
   updateGlyphSelection();
   if(photoOutlines&&!Object.hasOwn(photoOutlines,selected)){
+   removePreviewEdges();
    if(mesh)scene.remove(mesh);
    mesh=null;
    $('selected-title').textContent=selected+' · Missing outline';
@@ -194,8 +221,9 @@ async function renderSelected(){
    return;
   }
   const geometry=geometryFor(selected),next=new THREE.Mesh(geometry,activeMaterials);
+  removePreviewEdges();
   if(mesh)scene.remove(mesh);
-  mesh=next;scene.add(next);updateUniforms();
+  mesh=next;scene.add(next);updatePreviewEdges();updateUniforms();
   $('selected-title').textContent=selected+' · '+glyphId(selected);
   announce('Ready · '+glyphs.length+' characters');
  }catch(e){announce(String(e.message),true);}
@@ -436,6 +464,7 @@ $('install-app').onclick=async()=>{if(!deferredInstall)return;await deferredInst
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(console.warn);
 
 function renderTexture(){
+ removePreviewEdges();
  if(mesh)scene.remove(mesh);
  textureGeometry?.dispose();
  textureGeometry=new THREE.PlaneGeometry(1.4,1.4);
@@ -484,7 +513,7 @@ $('export-description').textContent='Complete ZIP: all glyph GLBs, shared GLSL m
 const dbPromise=new Promise((resolve,reject)=>{const r=indexedDB.open('shaderlab-sessions',1);r.onupgradeneeded=()=>r.result.createObjectStore('sessions',{keyPath:'id'});r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
 const draftId='working-draft';
 let restoring=true,saving=false,saveAgain=false,saveTimer;
-const draftFields=['custom-chars','ai-prompt','refine-prompt','ai-effort','photo-direction'];
+const draftFields=['custom-chars','ai-prompt','refine-prompt','ai-effort','photo-direction','preview-edges','preview-edge-color'];
 function dbOp(mode,fn){return dbPromise.then(db=>new Promise((resolve,reject)=>{const tx=db.transaction('sessions',mode),r=fn(tx.objectStore('sessions'));tx.oncomplete=()=>resolve(r.result);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error); }));}
 function snapshot(){
  readControls();

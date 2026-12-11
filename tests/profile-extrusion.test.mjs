@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as THREE from 'three';
 import {DEFAULT_SETTINGS} from '../src/format.js';
-import {buildGeometry} from '../src/geometry.js';
+import {buildGeometry, buildPreviewEdges} from '../src/geometry.js';
 import {outlineFont} from '../src/photo-glyphs.js';
 import {PROFILE_MODES} from '../src/extrusions.js';
 import {glbForGeometry} from '../src/package.js';
@@ -97,4 +97,32 @@ test('each new profile exports as GLB', async () => {
   assert.equal(new DataView(glb).getUint32(0,true),0x46546c67,extrusion);
   geometry.dispose();
  }
+});
+
+
+test('preview outlines preserve the counter and both rims without triangulation lines', () => {
+ const geometry=buildGeometry(font,'O',{extrusion:'Linear'});
+ geometry.computeBoundingBox();
+ approximately(geometry.boundingBox.max.z-geometry.boundingBox.min.z,.1);
+ const edges=buildPreviewEdges(geometry);
+ const points=edges.getAttribute('position');
+ const rungs=new Map();
+ for(let i=0;i<points.count;i+=2){
+  const first=points.getZ(i),last=points.getZ(i+1);
+  if(Math.abs(first-last)>1e-6)continue;
+  const onContour=Math.abs(points.getX(i)-points.getX(i+1))<1e-6||
+    Math.abs(points.getY(i)-points.getY(i+1))<1e-6;
+  assert.ok(onContour,'rim segment follows the outline');
+  const x=points.getX(i),y=points.getY(i);
+  if(Math.abs(x)<.16&&Math.abs(y)<.18)rungs.set(Math.sign(first),true);
+ }
+ assert.deepEqual([...rungs.keys()].sort(),[-1,1]);
+ edges.dispose();
+ geometry.dispose();
+
+ const balloon=buildGeometry(font,'O',{...settings,extrusion:'Balloon'});
+ const roundedEdges=buildPreviewEdges(balloon);
+ assert.ok(roundedEdges.getAttribute('position').count>0);
+ roundedEdges.dispose();
+ balloon.dispose();
 });

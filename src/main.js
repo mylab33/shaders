@@ -309,25 +309,50 @@ fontSelector.onchange=()=>{
   setPhotoFont(photoDraft,Object.keys(photoDraft)[0]);
  }else if(!fontSelector.value.startsWith('__'))chooseFont(fontSelector.value);
 };
-$('font-upload').onchange=async e=>{
- const file=e.target.files?.[0];
- e.target.value='';
+const fontUpload=$('font-upload'),fontFile=$('font-file');
+fontUpload.onclick=()=>fontFile.click();
+fontFile.onchange=()=>{
+ const file=fontFile.files?.[0];
+ fontFile.value='';
+ void importFontFile(file);
+};
+fontUpload.ondragover=event=>{
+ if(!event.dataTransfer.types.includes('Files'))return;
+ event.preventDefault();
+ event.dataTransfer.dropEffect=fontUpload.disabled?'none':'copy';
+ fontUpload.toggleAttribute('data-drag-over',!fontUpload.disabled);
+};
+fontUpload.ondragleave=()=>fontUpload.removeAttribute('data-drag-over');
+fontUpload.ondrop=event=>{
+ event.preventDefault();
+ fontUpload.removeAttribute('data-drag-over');
+ if(!fontUpload.disabled)void importFontFile(event.dataTransfer.files[0]);
+};
+async function importFontFile(file){
  if(!file||photoEditor.isGenerating())return;
+ const importStatus=$('font-import-status');
+ importStatus.textContent='';
+ delete importStatus.dataset.error;
  if(isPhotoFile(file)){
   ++fontRequest;
   await photoEditor.importImage(file);
   return;
  }
+ const ticket=++fontRequest;
  try{
   if(file.size>16*1024*1024)throw Error('Font limited to 16 MB');
-  const ticket=++fontRequest;
   const bytes=await file.arrayBuffer();
   if(ticket!==fontRequest||photoEditor.isGenerating())return;
   const data=parseFont(bytes,file.name);
   fontData=data;settings.family=data.name;fontSelector.value='__import__';loadedPackage=null;clearPhotoFont();
   await installGridFont(data);if(ticket!==fontRequest)return;clearCache();renderSelected();scheduleSave();
- }catch(error){announce(error.message,true);}
-};
+  importStatus.textContent=file.name;
+ }catch(error){
+  if(ticket!==fontRequest)return;
+  importStatus.dataset.error='true';
+  importStatus.textContent='Could not import '+file.name+' ('+error.message+').';
+ }
+}
 $('font-weight').onchange=()=>{
  const isInter=fontSelector.value.includes('/inter'),prefix=isInter?'Inter':'Roboto';
  const bold=$('font-weight').value==='700',italic=$('font-italic').checked;

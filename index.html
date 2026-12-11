@@ -5,7 +5,7 @@
 <title>ShaderLab · Material Studio</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="./style.css?v=gesture1">
+<link rel="stylesheet" href="./style.css?v=font-picker1">
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.181.2/build/three.module.js",
 "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.181.2/examples/jsm/",
@@ -27,8 +27,10 @@
 <nav id="steps" aria-label="Creation"><button data-step="1">1 · Texture</button><button data-step="3">2 · Refine</button><button data-step="0">3 · Alphabet</button><button data-step="2">4 · Extrusion</button><button data-step="4">5 · Export</button></nav>
 <section class="step-panel" data-panel="0"><h2>Full alphabet <span id="glyph-count">62 glyphs</span></h2>
 <label>Font <select id="font-family"></select></label>
-<label>Import font <input id="font-upload" type="file" accept=".ttf,.otf,.woff,.png,.jpg,.jpeg,.webp,font/ttf,font/otf,font/woff,image/png,image/jpeg,image/webp" aria-describedby="photo-import-help"></label>
+<button id="font-upload" type="button" aria-describedby="photo-import-help">Import font…</button>
+<input id="font-file" type="file" hidden>
 <p id="photo-import-help" class="subtle">TTF, OTF, WOFF, PNG, JPEG or WebP. Images are sent to OpenAI to identify lettering and complete the alphabet.</p>
+<p id="font-import-status" class="subtle" role="status"></p>
 <p id="photo-generation-status" class="subtle" role="status"></p>
 <button id="photo-cancel" type="button" hidden>Cancel photo conversion</button>
 <div id="photo-tools" class="photo-tools" hidden>
@@ -122,4 +124,4 @@
 <div class="preview-foot"><span>Rotate: drag · zoom: wheel / pinch</span><span id="fullscreen-help">Fullscreen: double-click, double-tap or Enter</span></div>
 <h2 class="grid-title">Alphabet <span id="grid-count">62</span></h2>
 <div id="glyph-grid" class="glyph-grid" aria-label="Select a glyph"></div></section></main>
-<script type="module" src="./src/main.js?v=edges1"></script></body></html>
+<script type="module" src="./src/main.js?v=font-picker1"></script></body></html>

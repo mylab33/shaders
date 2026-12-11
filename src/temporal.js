@@ -1,29 +1,41 @@
+function bounded(value,fallback,min,max) {
+  return Number.isFinite(Number(value))?Math.min(max,Math.max(min,Number(value))):fallback;
+}
+
 export function temporalSettings(settings={}) {
-  const bounded=(value,fallback,min,max)=>Number.isFinite(Number(value))?
-    Math.min(max,Math.max(min,Number(value))):fallback;
+  const speed=bounded(settings.speed,0,0,3);
   return {
     duration:bounded(settings.duration,8,.1,600),
-    speed:bounded(settings.speed,1,0,3),
-    loop:settings.loop!==false,
-    animation:['None','Slow','Dynamic'].includes(settings.animation)?settings.animation:'None',
+    speed,
+    loop:true,
+    animation:speed>0?'Dynamic':'None',
     phaseMode:['Synchronized','Sequential','Random'].includes(settings.phaseMode)?settings.phaseMode:'Synchronized',
     phaseSpread:bounded(settings.phaseSpread,1,0,1)
   };
 }
+
+export function restoreTemporalSettings(settings={}) {
+  let speed=settings.speed;
+  if(settings.animation==='None')speed=0;
+  if(settings.animation==='Slow')speed=Math.round(bounded(speed,1,0,3)*35)/100;
+  if(settings.animation==='Dynamic')speed=bounded(speed,1,0,3);
+  return temporalSettings({...settings,speed});
+}
+
 export function advanceTime(time,delta,settings) {
-  const s=temporalSettings(settings);
-  if(s.animation==='None')return time;
-  const next=Math.max(0,time+Math.max(0,delta)*s.speed*(s.animation==='Slow'?.35:1));
-  return s.loop?next%s.duration:Math.min(s.duration,next);
+  const {speed,duration}=temporalSettings(settings);
+  if(speed===0)return time;
+  return (Math.max(0,time)+Math.max(0,delta)*speed)%duration;
 }
+
 export function temporalSample(time,settings,index=0,count=1,codepoint=65) {
-  const s=temporalSettings(settings);
-  const offset=s.phaseSpread*(s.phaseMode==='Sequential'?index/Math.max(1,count):
-    s.phaseMode==='Random'?((Math.imul(codepoint,2654435761)>>>0)/4294967296):0);
-  const seconds=s.animation==='None'?0:Math.max(0,time)+offset*s.duration;
-  const value=s.loop?seconds%s.duration:Math.min(s.duration,seconds);
-  return {time:value,phase:value/s.duration};
+  const {duration,phaseMode,phaseSpread}=temporalSettings(settings);
+  const offset=phaseSpread*(phaseMode==='Sequential'?index/Math.max(1,count):
+    phaseMode==='Random'?((Math.imul(codepoint,2654435761)>>>0)/4294967296):0);
+  const value=(Math.max(0,time)+offset*duration)%duration;
+  return {time:value,phase:value/duration};
 }
+
 export function temporalContract(settings) {
   return {contract:'voxen-time/v1',mode:'procedural-stateless',...temporalSettings(settings),
     initialTime:0,autoplay:false,

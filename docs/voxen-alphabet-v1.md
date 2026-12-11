@@ -63,7 +63,11 @@ float u_time and float u_phase in addition to the material uniforms.
 The material time argument equals u_time. No feedback textures, frame counters,
 delta time, history or persistent simulation state are part of this contract.
 
-Playback starts paused at zero. For animation None both time inputs are zero.
+ShaderLab loops its preview whenever Speed is above zero. At zero, the preview
+holds the current frame and the timeline can still seek. New exports use
+Dynamic for positive speeds and None for zero, with loop enabled.
+
+Voxen playback starts paused at zero. For animation None both time inputs are zero.
 Otherwise advance the global timeline by elapsed seconds * speed, multiplied by
 0.35 for Slow or 1 for Dynamic. Loop wraps at duration; non-loop playback stops
 at duration. Seeking evaluates the material immediately without simulating frames.

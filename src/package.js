@@ -19,7 +19,7 @@ export async function glbForGeometry(geometry,character,settings) {
   colors.forEach(m=>m.dispose());
   return glb;
 }
-export async function exportPackage({glyphs,geometryFor,settings,fontData,source,disposeGeometry=false,full=false,onProgress=()=>{}}) {
+export async function buildAlphabetArchive({glyphs,geometryFor,settings,fontData,source,disposeGeometry=false,onProgress=()=>{}}) {
   const zip=new JSZip();
   const fontFile=fontData?.bytes?'fonts/source.'+(fontData.name?.toLowerCase().endsWith('.otf')?'otf':
     fontData.name?.toLowerCase().endsWith('.ttf')?'ttf':'woff'):null;
@@ -41,8 +41,11 @@ export async function exportPackage({glyphs,geometryFor,settings,fontData,source
     onProgress(i+1,glyphs.length);
     if(i%4===3)await new Promise(resolve=>setTimeout(resolve,0));
   }
-  const name=full?'alphabet-vxa-v1.zip':glyphId(glyphs[0])+'.vxa.zip';
-  download(await zip.generateAsync({type:'blob',compression:'DEFLATE',compressionOptions:{level:5}}),name);
+  return zip.generateAsync({type:'blob',compression:'DEFLATE',compressionOptions:{level:5}});
+}
+export async function exportPackage(options) {
+  const name=options.full?'alphabet-vxa-v1.zip':glyphId(options.glyphs[0])+'.vxa.zip';
+  download(await buildAlphabetArchive(options),name);
 }
 async function readManifest(zip) {
   const file=zip.file('manifest.json');
@@ -88,21 +91,25 @@ export async function importMaterialArchive(file) {
   return {source,settings:{...settings,...parameters?.temporal},format:'VXA'};
 }
 
-export async function importPackage(file) {
+export async function importPackage(file, loader = new GLTFLoader()) {
   const zip=await JSZip.loadAsync(file);
   const manifest=validateManifest(await readManifest(zip));
   const material=await readMaterial(zip,manifest.material??{source:''});
   const fontFile=manifest.font?.file?zip.file(manifest.font.file):null;
   const geometry=new Map();
   for(const g of manifest.glyphs)if(!zip.file(g.file))throw Error('Missing '+g.file);
+  async function readGlyph(char) {
+    const id=glyphId(char), file=zip.file('glyphs/'+id+'.glb');
+    if(!file)throw Error('Missing glyph '+char);
+    return (await loader.parseAsync(await file.async('arraybuffer'), '')).scene;
+  }
   async function readGeometry(char) {
     const id=glyphId(char);if(geometry.has(id))return geometry.get(id);
-    const bytes=await zip.file('glyphs/'+id+'.glb').async('arraybuffer');
-    const scene=(await new GLTFLoader().parseAsync(bytes,'')).scene;
+    const scene=await readGlyph(char);
     let mesh;scene.traverse(o=>{if(o.isMesh&&!mesh)mesh=o;});
     if(!mesh)throw Error('GLB has no mesh');
     const result=mesh.geometry.clone();geometry.set(id,result);return result;
   }
   return {manifest,...material,
-    font:fontFile?await fontFile.async('arraybuffer'):null,readGeometry};
+    font:fontFile?await fontFile.async('arraybuffer'):null,readGeometry,readGlyph};
 }

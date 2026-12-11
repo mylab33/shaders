@@ -1,0 +1,123 @@
+import JSZip from 'jszip';
+import {download} from './package.js?v=scenes1';
+
+export const ASSET_TYPES = {alphabet:'zip', model:'glb', audio:'audio'};
+const OBJECT_TYPES = ['box', 'text', 'model', 'audio'];
+const MAX_ASSET_BYTES = 64 * 1024 * 1024;
+const MAX_PROJECT_BYTES = 192 * 1024 * 1024;
+const idPattern = /^[a-z0-9-]{1,80}$/;
+
+export function newScene() {
+  return {format:'shaderlab-scene', version:1, units:'meters', coordinateSystem:'glTF Y-up',
+    title:'Untitled scene', duration:10, viewer:[0, 1.65, 3], assets:[], objects:[]};
+}
+
+export function newObject(type, fields = {}) {
+  const name = {box:'Box', text:'Text', model:'Model', audio:'Sound'}[type];
+  return {id:crypto.randomUUID(), type, name, position:[0, 1, 0], rotation:[0, 0, 0],
+    scale:[1, 1, 1], start:0, end:null, ...fields};
+}
+
+function number(value, min, max) {
+  if (!Number.isFinite(value) || value < min || value > max) throw Error('A scene value is out of range.');
+  return value;
+}
+
+function vector(value, min, max) {
+  if (!Array.isArray(value) || value.length !== 3) throw Error('Invalid scene vector.');
+  return value.map(item => number(item, min, max));
+}
+
+function string(value, max) {
+  if (typeof value !== 'string' || !value.trim() || value.length > max) throw Error('Invalid scene text or name.');
+  return value;
+}
+
+export function assetPath({id, type}) {
+  if (typeof id !== 'string' || !idPattern.test(id) || !Object.hasOwn(ASSET_TYPES, type)) throw Error('Invalid scene asset.');
+  return 'assets/' + id + '.' + ASSET_TYPES[type];
+}
+
+export function validateScene(scene) {
+  if (scene?.format !== 'shaderlab-scene' || scene.version !== 1 ||
+      scene.units !== 'meters' || scene.coordinateSystem !== 'glTF Y-up' ||
+      !Array.isArray(scene.assets) || scene.assets.length > 80 ||
+      !Array.isArray(scene.objects) || scene.objects.length > 200) throw Error('Unsupported scene manifest.');
+  const ids = new Set();
+  const assets = scene.assets.map(({id, type, name}) => {
+    assetPath({id, type});
+    if (ids.has(id)) throw Error('Duplicate asset ID.');
+    ids.add(id);
+    return {id, type, name:string(name, 180)};
+  });
+  const assetTypes = new Map(assets.map(asset => [asset.id, asset.type]));
+  const duration = number(scene.duration, .1, 600);
+  ids.clear();
+  const objects = scene.objects.map(item => {
+    const {id, type, name, asset, text, color, volume, enter} = item;
+    if (typeof id !== 'string' || !idPattern.test(id) || ids.has(id) || !OBJECT_TYPES.includes(type))
+      throw Error('Invalid or duplicate object ID.');
+    ids.add(id);
+    const start = number(item.start, 0, duration);
+    const end = item.end === null ? null : number(item.end, start, duration);
+    const object = {id, type, name:string(name, 100), position:vector(item.position, -1000, 1000),
+      rotation:vector(item.rotation, -360000, 360000), scale:vector(item.scale, .001, 1000), start, end};
+    if (type === 'box') {
+      if (typeof color !== 'string' || !/^#[0-9a-f]{6}$/i.test(color)) throw Error('Invalid box color.');
+      object.color = color;
+    } else {
+      const assetType = type === 'text' ? 'alphabet' : type;
+      if (assetTypes.get(asset) !== assetType) throw Error('Missing asset for ' + name + '.');
+      object.asset = asset;
+    }
+    if (type === 'text') {
+      object.text = string(text, 120);
+      object.enter = number(enter, 0, 10);
+    }
+    if (type === 'audio') object.volume = number(volume, 0, 2);
+    return object;
+  });
+  return {...newScene(), title:string(scene.title, 100), duration,
+    viewer:vector(scene.viewer, -1000, 1000), assets, objects};
+}
+
+export function checkAssets(scene, files) {
+  let total = 0;
+  for (const asset of scene.assets) {
+    const file = files.get(asset.id);
+    if (!file?.size || file.size > MAX_ASSET_BYTES) throw Error(asset.name + ' must be between 1 byte and 64 MB.');
+    total += file.size;
+    if (total > MAX_PROJECT_BYTES) throw Error('Scene assets are limited to 192 MB in total.');
+  }
+}
+
+export async function openScene(file) {
+  if (file.size > MAX_PROJECT_BYTES + 1024 * 1024) throw Error('Scene archive exceeds 193 MB.');
+  const zip = await JSZip.loadAsync(await file.arrayBuffer());
+  const manifest = zip.file('manifest.json');
+  if (!manifest) throw Error('Scene manifest.json is missing.');
+  const scene = validateScene(JSON.parse(await manifest.async('string')));
+  const files = new Map();
+  for (const asset of scene.assets) {
+    const entry = zip.file(assetPath(asset));
+    if (!entry) throw Error('Missing asset ' + asset.name + '.');
+    files.set(asset.id, await entry.async('blob'));
+  }
+  checkAssets(scene, files);
+  return {scene, files};
+}
+
+export async function buildSceneArchive(scene, files) {
+  const manifest = validateScene(scene);
+  checkAssets(manifest, files);
+  const zip = new JSZip();
+  zip.file('manifest.json', JSON.stringify(manifest, null, 2));
+  for (const asset of manifest.assets) zip.file(assetPath(asset), await files.get(asset.id).arrayBuffer());
+  return zip.generateAsync({type:'blob', compression:'DEFLATE'});
+}
+
+export async function exportScene(scene, files) {
+  const zip = await buildSceneArchive(scene, files);
+  const name = scene.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'scene';
+  download(zip, name + '.scene.zip');
+}

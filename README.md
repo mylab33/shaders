@@ -21,6 +21,22 @@ Independent GLB export has PBR fallback materials. The VXA ZIP package includes
 the GLB, shader, parameters, and font file. Import VXA to resume editing.
 See the VXA v1 specification in docs/voxen-alphabet-v1.md.
 
+## Scene editor
+
+Open **Scenes** and use the current alphabet or import a VXA ZIP. Add text, boxes,
+self-contained GLB models and spatial audio. Position objects with the viewport
+gizmo, set cue times in the inspector, and play from the passenger viewpoint.
+Prompt edits propose changes to the selected object for review before applying.
+The current scene draft is saved locally in IndexedDB.
+
+The portable `.scene.zip` contains `manifest.json` (`shaderlab-scene` v1) and
+the assets under `assets/<id>.<extension>`. Positions are in meters in glTF's
+Y-up space. The passenger camera starts facing negative Z. Rotations are XYZ
+Euler angles in degrees. Object start and end are timeline seconds. An absent
+end limit is encoded as null, and audio always ends when its file finishes.
+Text entrance scales from 60% to its authored scale. The runtime currently
+ships in ShaderLab's browser preview.
+
 ## Develop and test
 
     python3 -m http.server 8080

@@ -1,0 +1,413 @@
+import {createScenePreview} from './scene-preview.js';
+import {checkAssets, exportScene, newObject, newScene, openScene, validateScene} from './scene-project.js';
+
+const $ = id => document.getElementById(id);
+const startText = 'SUBE';
+const degrees = ['X', 'Y', 'Z'];
+
+export function initSceneEditor({canvas, checkShader, makeMaterial, alphabetArchive, ai, restore, save}) {
+  let project = newScene(), files = new Map(), selected, time = 0, playing = false;
+  let active = false, busy = false, restored = false, suggestion, saveQueue = Promise.resolve();
+  const panel = $('scene-editor');
+  const controls = $('scene-controls');
+  const inspector = $('scene-object');
+  const form = $('scene-object-form');
+  const timeline = $('scene-tracks');
+  const passenger = $('scene-passenger');
+
+  const preview = createScenePreview({canvas, checkShader, makeMaterial,
+    onSelect:select, onTransform(id, patch) {
+      if (busy || playing || !id) return;
+      changeObject(id, patch).catch(reportError);
+    }
+  });
+
+  function report(message, error = false) {
+    $('scene-status').textContent = message;
+    $('scene-status').dataset.error = String(error);
+  }
+
+  function reportError(error) { report(error.message, true); }
+
+  function saveDraft() {
+    const snapshot = {project, files};
+    saveQueue = saveQueue.catch(() => {}).then(() => save(snapshot));
+    saveQueue.catch(error => report('Local scene save failed. ' + error.message, true));
+  }
+
+  function commit(next, nextFiles = files) {
+    project = next;
+    files = nextFiles;
+    suggestion = undefined;
+    $('scene-proposal').hidden = true;
+    saveDraft();
+    sync();
+  }
+
+  function select(id) {
+    if (busy || playing) return;
+    selected = id;
+    suggestion = undefined;
+    $('scene-proposal').hidden = true;
+    preview.select(id);
+    sync();
+  }
+
+  function objectInput(name) { return form.elements.namedItem(name); }
+
+  function addVector(parent, field, label) {
+    const group = document.createElement('fieldset');
+    group.className = 'scene-vector';
+    const legend = document.createElement('legend');
+    legend.textContent = label;
+    group.append(legend);
+    degrees.forEach((axis, index) => {
+      const row = document.createElement('label');
+      row.textContent = axis;
+      const input = document.createElement('input');
+      input.type = 'number';
+      input.step = 'any';
+      input.required = true;
+      if (field === 'scale') input.min = '.001';
+      input.name = field + index;
+      row.append(input);
+      group.append(row);
+    });
+    parent.append(group);
+  }
+  addVector($('scene-object-transform'), 'position', 'Position (m)');
+  addVector($('scene-object-transform'), 'rotation', 'Rotation (°)');
+  addVector($('scene-object-transform'), 'scale', 'Scale');
+
+  function rowButton(object, className) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = className;
+    button.textContent = object.name;
+    button.setAttribute('aria-pressed', String(object.id === selected));
+    button.onclick = () => select(object.id);
+    return button;
+  }
+
+  function sync() {
+    $('scene-title').value = project.title;
+    $('scene-duration').value = project.duration;
+    const range = $('scene-time');
+    range.max = project.duration;
+    const list = $('scene-objects');
+    list.replaceChildren(...project.objects.map(object => rowButton(object, 'scene-object-row')));
+    timeline.replaceChildren(...project.objects.map(object => {
+      const row = document.createElement('div');
+      row.className = 'scene-track';
+      const button = rowButton(object, 'scene-clip');
+      const length = object.end === null && object.type === 'audio' ? 0 :
+        (object.end ?? project.duration) - object.start;
+      button.dataset.type = object.type;
+      button.style.left = (object.start / project.duration * 100) + '%';
+      button.style.width = (length / project.duration * 100) + '%';
+      button.title = object.name + ' · ' + object.start + ' s';
+      row.append(button);
+      return row;
+    }));
+    const object = project.objects.find(item => item.id === selected);
+    inspector.hidden = !object;
+    if (object) {
+      for (const name of ['name', 'text', 'color', 'volume', 'start', 'end', 'enter']) {
+        if (object[name] !== undefined) objectInput(name).value = object[name] ?? '';
+      }
+      for (const name of ['position', 'scale', 'rotation'])
+        object[name].forEach((value, index) => { objectInput(name + index).value = value; });
+      for (const group of form.querySelectorAll('[data-scene-type]')) {
+        group.hidden = group.dataset.sceneType !== object.type;
+        for (const field of group.querySelectorAll('input,select')) field.disabled = group.hidden;
+      }
+      const assetSelector = objectInput('asset');
+      const type = object.type === 'text' ? 'alphabet' : object.type;
+      assetSelector.replaceChildren(...project.assets.filter(asset => asset.type === type)
+        .map(asset => new Option(asset.name, asset.id)));
+      assetSelector.value = object.asset ?? '';
+      $('scene-object-asset').hidden = !object.asset;
+    }
+    const library = $('scene-alphabets');
+    const prior = library.value;
+    library.replaceChildren(...project.assets.filter(asset => asset.type === 'alphabet')
+      .map(asset => new Option(asset.name, asset.id)));
+    if ([...library.options].some(option => option.value === prior)) library.value = prior;
+    $('scene-add-text').disabled = !library.options.length;
+    project.viewer.forEach((value, index) => { $('scene-view-' + index).value = value; });
+    syncTime();
+  }
+
+  function syncTime() {
+    $('scene-time').value = time;
+    $('scene-time-value').textContent = time.toFixed(2) + ' / ' + project.duration + ' s';
+    $('scene-play').textContent = playing ? 'Pause' : 'Play';
+    timeline.style.setProperty('--playhead', time / project.duration * 100 + '%');
+  }
+
+  function pause() {
+    playing = false;
+    preview.setEditable(true);
+    preview.stopAudio();
+    syncTime();
+  }
+
+  async function run(action) {
+    if (busy) return;
+    busy = true;
+    pause();
+    panel.inert = true;
+    controls.inert = true;
+    preview.setActive(false);
+    report('');
+    try { await action(); }
+    catch (error) { reportError(error); }
+    finally {
+      busy = false;
+      panel.inert = false;
+      controls.inert = false;
+      preview.setActive(active && !playing);
+    }
+  }
+
+  async function buildEntries(next, nextFiles) {
+    const entries = [];
+    try {
+      for (const object of next.objects) entries.push(await preview.build(object, nextFiles.get(object.asset)));
+      return entries;
+    } catch (error) {
+      entries.forEach(preview.disposal);
+      throw error;
+    }
+  }
+
+  async function replace(next, nextFiles, persist = true) {
+    next = validateScene(next);
+    checkAssets(next, nextFiles);
+    const entries = await buildEntries(next, nextFiles);
+    for (const asset of next.assets) {
+      if (asset.type !== 'alphabet') continue;
+      try { await preview.getAlphabet(nextFiles.get(asset.id)); }
+      catch (error) { entries.forEach(preview.disposal); throw error; }
+    }
+    preview.replace(entries);
+    selected = undefined;
+    preview.select(undefined);
+    time = 0;
+    if (passenger.checked) preview.setPassenger(true, next.viewer);
+    if (persist) commit(next, nextFiles);
+    else { project = next; files = nextFiles; sync(); }
+  }
+
+  async function addObjects(objects, assets = project.assets, nextFiles = files) {
+    const next = validateScene({...project, assets, objects:[...project.objects, ...objects]});
+    checkAssets(next, nextFiles);
+    const entries = await buildEntries({...next, objects:next.objects.slice(project.objects.length)}, nextFiles);
+    entries.forEach(entry => preview.insert(entry));
+    selected = objects.at(-1)?.id ?? selected;
+    preview.select(selected);
+    commit(next, nextFiles);
+  }
+
+  async function changeObject(id, patch) {
+    if (!project.objects.some(item => item.id === id)) return;
+    const prior = project.objects.find(item => item.id === id);
+    const next = validateScene({...project, objects:project.objects.map(item => item.id === id ? {...item, ...patch} : item)});
+    const updated = next.objects.find(item => item.id === id);
+    if (prior.asset !== updated.asset || prior.text !== updated.text) {
+      preview.insert(await preview.build(updated, files.get(updated.asset)));
+    } else {
+      preview.update(updated);
+    }
+    commit(next);
+  }
+
+  async function importAsset(type, file, name = file.name) {
+    const asset = {id:crypto.randomUUID(), name:name.slice(0, 180), type};
+    const assets = [...project.assets, asset];
+    const nextFiles = new Map(files).set(asset.id, file);
+    checkAssets({...project, assets}, nextFiles);
+    if (type === 'alphabet') {
+      const next = validateScene({...project, assets});
+      await preview.getAlphabet(file);
+      commit(next, nextFiles);
+      $('scene-alphabets').value = asset.id;
+    } else {
+      const fields = {asset:asset.id, name:asset.name.slice(0, 100)};
+      if (type === 'audio') fields.volume = 1;
+      await addObjects([newObject(type, fields)], assets, nextFiles);
+    }
+    report(asset.name + ' added.');
+  }
+
+  const bindUpload = (id, operation) => {
+    $(id).onchange = event => {
+      const file = event.target.files[0];
+      event.target.value = '';
+      if (file) void run(() => operation(file));
+    };
+  };
+  bindUpload('scene-import', async file => {
+    report('Opening scene…');
+    const next = await openScene(file);
+    await replace(next.scene, next.files);
+    report('Scene opened.');
+  });
+  bindUpload('scene-alphabet-import', file => importAsset('alphabet', file));
+  bindUpload('scene-model-import', file => importAsset('model', file));
+  bindUpload('scene-audio-import', file => importAsset('audio', file));
+  $('scene-current-alphabet').onclick = () => run(async () => {
+    const {name, file} = await alphabetArchive((done, total) => report('Preparing alphabet ' + done + '/' + total + '…'));
+    await importAsset('alphabet', file, name);
+  });
+  $('scene-new').onclick = () => {
+    if (project.objects.length || project.assets.length || project.title !== 'Untitled scene') {
+      if (!confirm('Replace the current draft with a new scene? Export it first to keep a copy.')) return;
+    }
+    void run(() => replace(newScene(), new Map()));
+  };
+  $('scene-export').onclick = () => run(async () => {
+    report('Packing scene…');
+    await exportScene(project, files);
+    report('Scene exported.');
+  });
+  $('scene-add-box').onclick = () => run(() => addObjects([newObject('box', {color:'#719e9a'})]));
+  $('scene-add-text').onclick = () => run(async () => {
+    const asset = $('scene-alphabets').value;
+    const alphabet = await preview.getAlphabet(files.get(asset));
+    const glyphs = new Set(alphabet.manifest.glyphs.map(glyph => glyph.character));
+    const text = [...startText].every(char => glyphs.has(char)) ? startText : alphabet.manifest.glyphs[0].character;
+    await addObjects([newObject('text', {asset, text, name:text, enter:.25})]);
+  });
+  $('scene-delete').onclick = () => run(async () => {
+    const id = selected;
+    const current = project.objects.find(object => object.id === id);
+    const objects = project.objects.filter(object => object.id !== id);
+    const unused = current.type !== 'text' && current.asset && !objects.some(object => object.asset === current.asset);
+    const nextFiles = new Map(files);
+    const assets = unused ? project.assets.filter(asset => asset.id !== current.asset) : project.assets;
+    if (unused) nextFiles.delete(current.asset);
+    preview.remove(id);
+    selected = undefined;
+    preview.select(undefined);
+    commit({...project, objects, assets}, nextFiles);
+  });
+  $('scene-remove-alphabet').onclick = () => run(async () => {
+    const id = $('scene-alphabets').value;
+    if (!id) return;
+    if (project.objects.some(object => object.asset === id)) throw Error('Remove or reassign text using this alphabet first.');
+    const nextFiles = new Map(files);
+    nextFiles.delete(id);
+    commit({...project, assets:project.assets.filter(asset => asset.id !== id)}, nextFiles);
+  });
+
+  form.onsubmit = event => {
+    event.preventDefault();
+    const id = selected;
+    const object = project.objects.find(item => item.id === id);
+    if (!object) return;
+    void run(async () => {
+      const patch = {name:objectInput('name').value.trim(), start:objectInput('start').valueAsNumber,
+        end:objectInput('end').value ? objectInput('end').valueAsNumber : null};
+      for (const name of ['position', 'scale', 'rotation'])
+        patch[name] = degrees.map((_, index) => objectInput(name + index).valueAsNumber);
+      if (object.type === 'box') patch.color = objectInput('color').value;
+      if (object.asset) patch.asset = objectInput('asset').value;
+      if (object.type === 'text') {
+        patch.text = objectInput('text').value.normalize('NFC');
+        patch.enter = objectInput('enter').valueAsNumber;
+      }
+      if (object.type === 'audio') patch.volume = objectInput('volume').valueAsNumber;
+      await changeObject(id, patch);
+    });
+  };
+
+  $('scene-settings').onsubmit = event => {
+    event.preventDefault();
+    void run(async () => {
+      const next = validateScene({...project, title:$('scene-title').value.trim(), duration:$('scene-duration').valueAsNumber,
+        viewer:degrees.map((_, index) => $('scene-view-' + index).valueAsNumber)});
+      time = Math.min(time, next.duration);
+      if (passenger.checked) preview.setPassenger(true, next.viewer);
+      commit(next);
+    });
+  };
+
+  $('scene-transform').onchange = event => preview.setMode(event.target.value);
+  passenger.onchange = () => preview.setPassenger(passenger.checked, project.viewer);
+  $('scene-play').onclick = async () => {
+    if (playing) { pause(); preview.setActive(active); return; }
+    if (!active || busy) return;
+    if (time >= project.duration) time = 0;
+    try {
+      await preview.resumeAudio();
+      if (!active || busy || playing) return;
+      playing = true;
+      preview.setActive(true);
+      preview.setEditable(false);
+      syncTime();
+    } catch (error) { reportError(error); }
+  };
+  $('scene-time').oninput = event => {
+    preview.stopAudio();
+    time = event.target.valueAsNumber;
+    syncTime();
+  };
+
+  $('scene-ask').onclick = async () => {
+    const object = project.objects.find(item => item.id === selected);
+    const direction = $('scene-instruction').value.trim();
+    if (!object || !direction || busy) return;
+    const state = project;
+    const button = $('scene-ask');
+    button.disabled = true;
+    report('Preparing an edit…');
+    try {
+      const patch = await ai.suggestSceneEdit(object, direction, state.duration);
+      if (!patch || project !== state || selected !== object.id) { report(''); return; }
+      const allowed = ['name', 'position', 'rotation', 'scale', 'start', 'end',
+        ...({text:['text', 'enter'], box:['color'], audio:['volume'], model:[]}[object.type])];
+      const entries = Object.entries(patch);
+      if (!entries.length || entries.some(([name]) => !allowed.includes(name))) throw Error('The proposed edit uses unsupported fields.');
+      validateScene({...state, objects:state.objects.map(item => item.id === object.id ? {...item, ...patch} : item)});
+      suggestion = {id:object.id, patch};
+      $('scene-proposal-value').textContent = JSON.stringify(patch, null, 2);
+      $('scene-proposal').hidden = false;
+      report('Review the proposed edit.');
+    } catch (error) { reportError(error); }
+    finally { button.disabled = false; }
+  };
+  $('scene-apply-proposal').onclick = () => {
+    if (suggestion) void run(() => changeObject(suggestion.id, suggestion.patch));
+  };
+  $('scene-discard-proposal').onclick = () => {
+    suggestion = undefined;
+    $('scene-proposal').hidden = true;
+    report('');
+  };
+
+  sync();
+  return {
+    scene:preview.scene, camera:preview.camera,
+    setActive(value) {
+      active = value;
+      preview.setActive(value && !busy);
+      if (!value) { pause(); return; }
+      if (!restored) {
+        restored = true;
+        void run(async () => {
+          const draft = await restore();
+          if (draft) await replace(draft.project, draft.files, false);
+        });
+      }
+    },
+    frame(delta) {
+      if (playing) {
+        time = Math.min(project.duration, time + delta);
+        if (time >= project.duration) pause();
+        syncTime();
+      }
+      preview.frame(time, playing, playing || passenger.checked || time > 0, true);
+    }
+  };
+}

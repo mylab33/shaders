@@ -5,8 +5,9 @@ import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {DEFAULT_SETTINGS,NEUTRAL_MATERIAL,characters,glyphId} from './format.js?v=edges1';
 import {FONT_OPTIONS,loadFont,parseFont,buildGeometry,buildPreviewEdges} from './geometry.js?v=edges1';
-import {exportPackage,importMaterialArchive} from './package.js?v=speed1';
-import {initAI} from './ai.js?v=speed1';
+import {buildAlphabetArchive,exportPackage,importMaterialArchive} from './package.js?v=scenes1';
+import {initSceneEditor} from './scene-editor.js';
+import {initAI} from './ai.js?v=scenes1';
 import {initPhotoEditor,isPhotoFile} from './photo-editor.js?v=photo2';
 import {outlineFont} from './photo-glyphs.js?v=photo2';
 
@@ -32,8 +33,8 @@ function showStep(index){
  $('prev-step').disabled=step===1;$('next-step').disabled=step===4;
  const mode=[1,3].includes(step)?'texture':'alphabet';
  if(mode!==creationMode||!mesh){creationMode=mode;if(mode==='texture')renderTexture();else{textureGeometry?.dispose();textureGeometry=null;renderSelected();}}
- $('selected-title').hidden=mode==='texture';
- $('glyph-grid').hidden=mode==='texture';document.querySelector('.grid-title').hidden=mode==='texture';
+ $('selected-title').hidden=editingScene||mode==='texture';
+ $('glyph-grid').hidden=editingScene||mode==='texture';document.querySelector('.grid-title').hidden=$('glyph-grid').hidden;
 }
 document.querySelectorAll('[data-step]').forEach(b=>b.onclick=()=>showStep(Number(b.dataset.step)));
 $('prev-step').onclick=()=>showStep(({3:1,0:3,2:0,4:2})[step]??1);
@@ -88,22 +89,22 @@ function updateUniforms(){
    u.iTime.value=sample.time;u.u_time.value=sample.time;u.u_phase.value=sample.phase;
  }
 }
-function makeMaterials(code){
- return [0,1,2].map((index)=>new THREE.ShaderMaterial({
+function makeMaterial(code, configuration, index, edges=false){
+ return new THREE.ShaderMaterial({
   glslVersion:THREE.GLSL3,vertexShader:VERTEX,fragmentShader:fragment(code),
   transparent:true,side:THREE.DoubleSide,
-  polygonOffset:Boolean(previewEdges),polygonOffsetFactor:1,polygonOffsetUnits:1,
+  polygonOffset:edges,polygonOffsetFactor:1,polygonOffsetUnits:1,
   uniforms:{
-   uAmbient:{value:1.15},uLighting:{value:1},iTime:{value:0},u_time:{value:0},u_phase:{value:0},uScale:{value:Number(settings.scale)},
-   uPrimary:{value:new THREE.Color(settings.baseColor)},uSecondary:{value:new THREE.Color(settings.side)},
-   uFaceTint:{value:new THREE.Color([settings.front,settings.back,settings.side][index])}
+   uAmbient:{value:1.15},uLighting:{value:1},iTime:{value:0},u_time:{value:0},u_phase:{value:0},uScale:{value:Number(configuration.scale)},
+   uPrimary:{value:new THREE.Color(configuration.baseColor)},uSecondary:{value:new THREE.Color(configuration.side)},
+   uFaceTint:{value:new THREE.Color([configuration.front,configuration.back,configuration.side][index])}
   }
- }));
+ });
 }
 function compile(){
  try{
    checkShader(source.value);
-   const materials=makeMaterials(source.value),old=activeMaterials;
+   const materials=[0,1,2].map(index=>makeMaterial(source.value,settings,index,Boolean(previewEdges))),old=activeMaterials;
    activeMaterials=materials;activeSource=source.value;updateUniforms();
    if(mesh)mesh.material=creationMode==='texture'?materials[0]:materials;
    old.forEach(m=>m.dispose());
@@ -414,18 +415,24 @@ canvas.addEventListener('keydown',event=>{
 document.addEventListener('keydown',event=>{
  if(event.key==='Escape'&&expandedPreview)setExpandedPreview(false);
 });
+let sceneEditor, editingScene=false;
 function frame(now){
  const dt=document.hidden?0:Math.max(0,(now-previous)/1000);previous=now;
- if(settings.speed>0){
+ if(!editingScene&&settings.speed>0){
   clock=advanceTime(clock,dt,settings);
   updateUniforms();
  }
+ const viewCamera=editingScene?sceneEditor.camera:camera;
  const width=Math.max(2,Math.floor(canvas.clientWidth)),height=Math.max(2,Math.floor(canvas.clientHeight));
  const pixelRatio=Math.min(window.devicePixelRatio||1,2);
  if(renderer.domElement.width!==Math.round(width*pixelRatio)||renderer.domElement.height!==Math.round(height*pixelRatio)){
-  renderer.setSize(width,height,false);camera.aspect=width/height;camera.updateProjectionMatrix();
+  renderer.setSize(width,height,false);
  }
- orbit.update();renderer.render(scene,camera);requestAnimationFrame(frame);
+ if(viewCamera.aspect!==width/height){
+  viewCamera.aspect=width/height;viewCamera.updateProjectionMatrix();
+ }
+ if(editingScene)sceneEditor.frame(dt);else orbit.update();
+ renderer.render(editingScene?sceneEditor.scene:scene,viewCamera);requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
 const shaderHistory=[];
@@ -437,22 +444,25 @@ const ai=initAI({source,errors,compile,onBeforeChange:rememberShader,configurati
  onSuccess:()=>{sourceRefine.value=source.value;showStep(3);scheduleSave();}});
 const photoEditor=initPhotoEditor({targets:()=>glyphs,selected:()=>selected,onChange:setPhotoFont,ai,
  useMaterialReference:url=>{ai.useReference(url,'Lettering photo · sent during material generation.');showStep(1);scheduleSave();}});
-async function doExport(){
- const button=$('export-all'),progress=$('export-status');button.disabled=true;
- try{
- if(!fontData)throw Error('Load a font first');
+function alphabetOptions(onProgress){
+ if(!fontData)throw Error('Load a font first.');
  if(photoEditor.isGenerating())throw Error('Wait for glyph generation to finish.');
- const total=glyphs.length;
  if(photoOutlines){
   const missing=glyphs.filter(character=>!Object.hasOwn(photoOutlines,character)).length;
   if(missing)throw Error(missing+' glyphs are missing. Complete the Alphabet before exporting.');
  }
  if(source.value!==activeSource||errors.textContent)throw Error('Fix GLSL before exporting.');
- readControls();const snapshot={...settings,seamless:settings.seamless===true};
- const exportFont=fontData;
- const exportGeometry=character=>buildGeometry(exportFont.font,character,snapshot);
- await exportPackage({glyphs:[...glyphs],geometryFor:exportGeometry,disposeGeometry:true,settings:snapshot,fontData:exportFont,source:activeSource,full:true,onProgress:(done,total)=>{button.textContent='Exporting… '+done+'/'+total;}});
- progress.textContent='Full package exported · '+total+' glyphs.';
+ readControls();
+ const snapshot={...settings,seamless:settings.seamless===true}, exportFont=fontData;
+ return {glyphs:[...glyphs],geometryFor:character=>buildGeometry(exportFont.font,character,snapshot),
+  disposeGeometry:true,settings:snapshot,fontData:exportFont,source:activeSource,full:true,onProgress};
+}
+async function doExport(){
+ const button=$('export-all'),progress=$('export-status');button.disabled=true;
+ try{
+  const options=alphabetOptions((done,total)=>{button.textContent='Exporting… '+done+'/'+total;});
+  await exportPackage(options);
+  progress.textContent='Full package exported · '+options.glyphs.length+' glyphs.';
  }catch(e){progress.textContent='Export error: '+e.message;}finally{button.disabled=false;button.textContent='Export Full (ZIP)';}
 }
 $('export-all').onclick=doExport;
@@ -543,7 +553,7 @@ async function restoreDraft(){
   let record=await dbOp('readonly',store=>store.get(draftId));
   if(!record){
    const previous=await dbOp('readonly',store=>store.getAll());
-   record=previous.reduce((latest,item)=>!latest||item.updated>latest.updated?item:latest,null);
+   record=previous.filter(item=>item.id!=='scene-draft').reduce((latest,item)=>!latest||item.updated>latest.updated?item:latest,null);
    oldDraft=Boolean(record);
   }
   if(record){
@@ -585,10 +595,37 @@ async function restoreDraft(){
  if(oldDraft)await saveDraft();
  if(warning)announce('Local draft could not be restored: '+warning,true);
 }
-document.addEventListener('input',e=>{if(e.target.id!=='key-password')scheduleSave();});
-document.addEventListener('change',e=>{if(!e.target.closest('#key-dialog'))scheduleSave();});
+document.addEventListener('input',e=>{if(!editingScene&&e.target.id!=='key-password')scheduleSave();});
+document.addEventListener('change',e=>{if(!editingScene&&!e.target.closest('#key-dialog'))scheduleSave();});
 document.addEventListener('click',e=>{if(e.target.closest('[data-step],#prev-step,#next-step,#glyph-grid,#undo-refine'))scheduleSave();});
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden&&saveTimer){clearTimeout(saveTimer);saveTimer=undefined;saveDraft();}
 });
 writeControls();renderGrid();showStep(1);restoreDraft();
+
+sceneEditor=initSceneEditor({
+ canvas,checkShader,makeMaterial,ai,
+ alphabetArchive:async onProgress=>{
+  const options=alphabetOptions(onProgress);
+  return {name:options.fontData.name+'.vxa.zip', file:await buildAlphabetArchive(options)};
+ },
+ restore:()=>dbOp('readonly',store=>store.get('scene-draft')),
+ save:record=>dbOp('readwrite',store=>store.put({...record,id:'scene-draft'}))
+});
+
+function setWorkspace(value){
+ editingScene=value;
+ orbit.enabled=!editingScene;
+ sceneEditor.setActive(editingScene);
+ for(const id of ['scene-editor','scene-controls','scene-timeline'])$(id).hidden=!editingScene;
+ for(const id of ['material-editor','material-preview-header','material-preview-foot'])$(id).hidden=editingScene;
+ $('workspace-material').setAttribute('aria-pressed',String(!editingScene));
+ $('workspace-scene').setAttribute('aria-pressed',String(editingScene));
+ $('selected-title').hidden=editingScene||creationMode==='texture';
+ $('glyph-grid').hidden=editingScene||creationMode==='texture';
+ document.querySelector('.grid-title').hidden=$('glyph-grid').hidden;
+ $('status').hidden=editingScene;
+ $('canvas').setAttribute('aria-describedby',editingScene?'scene-controls':'fullscreen-help');
+}
+$('workspace-material').onclick=()=>setWorkspace(false);
+$('workspace-scene').onclick=()=>setWorkspace(true);

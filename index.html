@@ -5,7 +5,7 @@
 <title>ShaderLab · Material Studio</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="./style.css?v=gesture1">
+<link rel="stylesheet" href="./style.css?v=scenes1">
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.181.2/build/three.module.js",
 "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.181.2/examples/jsm/",
@@ -14,7 +14,10 @@
 </script>
 </head><body>
 <header><strong>◈ ShaderLab</strong><span>Material Studio · Voxen / Quest 3</span>
-<div class="grow"></div><span id="status" role="status">Initializing…</span>
+<nav class="workspace-switch" aria-label="Workspace">
+<button id="workspace-material" type="button" aria-pressed="true">Material</button>
+<button id="workspace-scene" type="button" aria-pressed="false">Scenes</button>
+</nav><div class="grow"></div><span id="status" role="status">Initializing…</span>
 <button id="install-app" hidden>Install</button></header>
 <dialog id="key-dialog" aria-labelledby="key-title"><form id="key-form" method="dialog">
 <h2 id="key-title">Connect OpenAI</h2><p>A personal API key is required to generate materials and convert lettering photos with OpenAI. You can continue without AI.</p>
@@ -23,7 +26,7 @@
 <label class="check"><input id="key-remember" type="checkbox" checked> Offer to save in browser</label>
 <small>Key sent directly to the API from your browser, without a backend. Use a restricted key.</small>
 <div class="toolbar"><button type="submit">Connect</button><button type="button" id="key-skip">Cancel</button></div><p id="key-message" role="status"></p></form></dialog>
-<main><section class="editor">
+<main><section class="editor" id="material-editor">
 <nav id="steps" aria-label="Creation"><button data-step="1">1 · Texture</button><button data-step="3">2 · Refine</button><button data-step="0">3 · Alphabet</button><button data-step="2">4 · Extrusion</button><button data-step="4">5 · Export</button></nav>
 <section class="step-panel" data-panel="0"><h2>Full alphabet <span id="glyph-count">62 glyphs</span></h2>
 <label>Font <select id="font-family"></select></label>
@@ -110,16 +113,88 @@
 <a href="./docs/voxen-alphabet-v1.md" target="_blank" rel="noopener">VXA v1 / Voxen import contract</a></section>
 <div class="toolbar nav-bottom"><button id="prev-step">Previous</button><button id="next-step">Next</button></div>
 <p id="ai-status" role="status"></p></section>
+<section class="editor scene-editor" id="scene-editor" hidden>
+<form id="scene-settings">
+<h2>Scene</h2>
+<div class="scene-fields">
+<label>Title <input id="scene-title" required maxlength="100"></label>
+<label>Duration (s) <input id="scene-duration" type="number" required min=".1" max="600" step="any"></label>
+</div>
+<fieldset class="scene-vector"><legend>Passenger position (m)</legend>
+<label>X <input id="scene-view-0" type="number" step="any" required></label>
+<label>Y <input id="scene-view-1" type="number" step="any" required></label>
+<label>Z <input id="scene-view-2" type="number" step="any" required></label>
+</fieldset>
+<button type="submit">Apply scene settings</button>
+</form>
+<div class="scene-files">
+<label>Open scene <input id="scene-import" type="file" accept=".zip"></label>
+<div class="toolbar"><button id="scene-new" type="button">New scene</button><button id="scene-export" type="button">Export scene ZIP</button></div>
+</div>
+<details open><summary>Assets</summary>
+<label>Import alphabet <input id="scene-alphabet-import" type="file" accept=".zip"></label>
+<button id="scene-current-alphabet" type="button">Use current alphabet</button>
+<label>Alphabet <select id="scene-alphabets"></select></label>
+<div class="toolbar scene-asset-actions">
+<button id="scene-add-text" type="button">Add text</button>
+<button id="scene-remove-alphabet" type="button">Remove alphabet</button>
+</div>
+<label>Add 3D model <input id="scene-model-import" type="file" accept=".glb"></label>
+<label>Add spatial sound <input id="scene-audio-import" type="file" accept="audio/*,.wav,.mp3,.ogg,.m4a"></label>
+<button id="scene-add-box" type="button">Add box</button>
+</details>
+<div><h2>Objects</h2><div id="scene-objects" class="scene-objects"></div></div>
+<section id="scene-object" hidden>
+<h2>Selected object</h2>
+<form class="scene-object-form" id="scene-object-form">
+<label>Name <input name="name" required maxlength="100"></label>
+<label id="scene-object-asset">Asset <select name="asset"></select></label>
+<label data-scene-type="text">Text <input name="text" maxlength="120" required></label>
+<label data-scene-type="text">Entrance time (s) <input name="enter" type="number" min="0" max="10" step="any" required></label>
+<label data-scene-type="box">Color <input name="color" type="color"></label>
+<label data-scene-type="audio">Volume <input name="volume" type="number" min="0" max="2" step="any" required></label>
+<div id="scene-object-transform"></div>
+<div class="scene-fields">
+<label>Start (s) <input name="start" type="number" min="0" step="any" required></label>
+<label>End (s) <input name="end" type="number" min="0" step="any" placeholder="Until end"></label>
+</div>
+<div class="toolbar"><button type="submit">Apply changes</button><button id="scene-delete" type="button">Delete object</button></div>
+</form>
+<details><summary>Prompt edit</summary>
+<label>Direction <textarea id="scene-instruction" maxlength="800" placeholder="Make the entrance last half a second"></textarea></label>
+<button id="scene-ask" type="button">Suggest edit</button>
+<div id="scene-proposal" hidden>
+<pre id="scene-proposal-value"></pre>
+<div class="toolbar"><button id="scene-apply-proposal" type="button">Apply proposal</button>
+<button id="scene-discard-proposal" type="button">Discard</button></div>
+</div>
+</details>
+</section>
+<p id="scene-status" role="status"></p>
+</section>
 <section class="preview" id="preview">
-<div class="preview-header">
+<div class="preview-header" id="material-preview-header">
 <strong id="selected-title" hidden>A · U0041</strong>
 <div class="preview-controls">
 <label class="preview-control"><span>UV scale</span><input id="texture-scale" type="range" min=".1" max="8" step=".1" value="1"><output id="texture-scale-value" for="texture-scale">1.0</output></label>
 <label class="preview-control"><span>Speed</span><input id="speed" type="range" min="0" max="3" step=".01" value="0"><output id="speed-value" for="speed">0×</output></label>
 </div>
 </div>
+<div id="scene-controls" class="toolbar" hidden>
+<label class="check"><input id="scene-passenger" type="checkbox"> Passenger view</label>
+<label class="check">Transform <select id="scene-transform">
+<option value="translate">Move</option><option value="rotate">Rotate</option><option value="scale">Scale</option>
+</select></label>
+</div>
 <canvas id="canvas" tabindex="0" aria-label="Interactive 3D preview" aria-describedby="fullscreen-help" aria-keyshortcuts="Enter Escape"></canvas>
-<div class="preview-foot"><span>Rotate: drag · zoom: wheel / pinch</span><span id="fullscreen-help">Fullscreen: double-click, double-tap or Enter</span></div>
+<div class="preview-foot" id="material-preview-foot"><span>Rotate: drag · zoom: wheel / pinch</span><span id="fullscreen-help">Fullscreen: double-click, double-tap or Enter</span></div>
 <h2 class="grid-title">Alphabet <span id="grid-count">62</span></h2>
-<div id="glyph-grid" class="glyph-grid" aria-label="Select a glyph"></div></section></main>
-<script type="module" src="./src/main.js?v=edges1"></script></body></html>
+<div id="glyph-grid" class="glyph-grid" aria-label="Select a glyph"></div>
+<section id="scene-timeline" hidden aria-label="Timeline">
+<div class="scene-transport"><button id="scene-play" type="button">Play</button>
+<input id="scene-time" type="range" min="0" max="10" step=".01" value="0" aria-label="Timeline position">
+<output id="scene-time-value" for="scene-time"></output></div>
+<div id="scene-tracks" class="scene-tracks"></div>
+</section>
+</section></main>
+<script type="module" src="./src/main.js?v=scenes1"></script></body></html>

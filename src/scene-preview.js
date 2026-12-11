@@ -1,0 +1,262 @@
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {TransformControls} from 'three/addons/controls/TransformControls.js';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {importPackage} from './package.js?v=scenes1';
+import {DEFAULT_SETTINGS} from './format.js?v=edges1';
+import {restoreTemporalSettings, temporalSample} from './temporal.js?v=speed1';
+
+function dispose(root) {
+  root.traverse(item => {
+    item.geometry?.dispose();
+    for (const material of [item.material].flat().filter(Boolean)) {
+      for (const value of Object.values(material)) if (value?.isTexture) value.dispose();
+      material.dispose();
+    }
+    if (item.isAudio) {
+      if (item.isPlaying) item.stop();
+      item.disconnect();
+    }
+  });
+}
+
+function modelLoader() {
+  const manager = new THREE.LoadingManager();
+  manager.setURLModifier(url => {
+    if (!/^(data|blob):/i.test(url)) throw Error('GLB dependencies must be embedded.');
+    return url;
+  });
+  return new GLTFLoader(manager);
+}
+
+export function createScenePreview({canvas, checkShader, makeMaterial, onSelect, onTransform}) {
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color('#111827');
+  const camera = new THREE.PerspectiveCamera(55, 1, .03, 1200);
+  camera.position.set(5, 4, 7);
+  const orbit = new OrbitControls(camera, canvas);
+  orbit.target.set(0, 1, 0);
+  orbit.enableDamping = true;
+  orbit.update();
+  orbit.enabled = false;
+  const transform = new TransformControls(camera, canvas);
+  const gizmo = transform.getHelper();
+  const grid = new THREE.GridHelper(24, 24, '#64948f', '#34445a');
+  const light = new THREE.DirectionalLight(0xffffff, 2);
+  light.position.set(3, 5, 4);
+  scene.add(grid, gizmo, new THREE.HemisphereLight(0xebf9ff, 0x827070, 1.6), light);
+  const entries = new Map();
+  const ray = new THREE.Raycaster();
+  const pointer = new THREE.Vector2();
+  const alphabetCache = new WeakMap();
+  let listener, active = false, passenger = false, editable = true, selected, start, dragging = false;
+
+  function updateControls() {
+    orbit.enabled = active && !passenger && !dragging;
+    transform.enabled = active && !passenger && editable;
+    grid.visible = !passenger;
+    if (transform.enabled && entries.has(selected)) transform.attach(entries.get(selected).root);
+    else transform.detach();
+  }
+
+  transform.addEventListener('dragging-changed', event => {
+    dragging = event.value;
+    orbit.enabled = active && !passenger && !dragging;
+  });
+  transform.addEventListener('mouseUp', () => {
+    const object = transform.object;
+    if (!object) return;
+    const round = value => Math.round(value * 1000) / 1000;
+    onTransform(selected, {
+      position:object.position.toArray().map(round),
+      scale:object.scale.toArray().map(value => Math.max(.001, round(value))),
+      rotation:[object.rotation.x, object.rotation.y, object.rotation.z].map(value => round(THREE.MathUtils.radToDeg(value)))
+    });
+  });
+  canvas.addEventListener('pointerdown', event => {
+    if (!active || event.button !== 0) return;
+    start = {id:event.pointerId, x:event.clientX, y:event.clientY, gizmo:Boolean(transform.axis)};
+    if (passenger) canvas.setPointerCapture(event.pointerId);
+  });
+  canvas.addEventListener('pointermove', event => {
+    if (!passenger || start?.id !== event.pointerId) return;
+    camera.rotation.y -= (event.clientX - start.x) * .004;
+    camera.rotation.x = THREE.MathUtils.clamp(camera.rotation.x - (event.clientY - start.y) * .004, -1.5, 1.5);
+    start.x = event.clientX;
+    start.y = event.clientY;
+  });
+  canvas.addEventListener('pointercancel', () => { start = undefined; });
+  canvas.addEventListener('pointerup', event => {
+    const down = start;
+    start = undefined;
+    if (!active || passenger || down?.id !== event.pointerId || down.gizmo ||
+        Math.hypot(event.clientX - down.x, event.clientY - down.y) > 5) return;
+    const box = canvas.getBoundingClientRect();
+    pointer.set((event.clientX - box.left) / box.width * 2 - 1, 1 - (event.clientY - box.top) / box.height * 2);
+    ray.setFromCamera(pointer, camera);
+    let target = ray.intersectObjects([...entries.values()].map(entry => entry.root).filter(root => root.visible), true)[0]?.object;
+    while (target && !target.userData.sceneId) target = target.parent;
+    onSelect(target?.userData.sceneId);
+  });
+
+  function getAlphabet(file) {
+    if (!alphabetCache.has(file)) alphabetCache.set(file, importPackage(file, modelLoader()).then(alphabet => {
+      checkShader(alphabet.source);
+      if (!alphabet.manifest.glyphs.length) throw Error('This alphabet contains no glyphs.');
+      return alphabet;
+    }).catch(error => {
+      alphabetCache.delete(file);
+      throw error;
+    }));
+    return alphabetCache.get(file);
+  }
+
+  async function buildText(root, object, file) {
+    const alphabet = await getAlphabet(file);
+    const {uniforms = {}, faceColors = {}, temporal = {}} = alphabet.parameters;
+    const configuration = {...DEFAULT_SETTINGS, ...alphabet.manifest.settings, ...alphabet.parameters, ...temporal,
+      baseColor:uniforms.uPrimary ?? alphabet.manifest.settings?.baseColor ?? DEFAULT_SETTINGS.baseColor,
+      side:faceColors.side ?? alphabet.manifest.settings?.side ?? DEFAULT_SETTINGS.side,
+      scale:uniforms.uScale ?? alphabet.manifest.settings?.scale ?? 1};
+    const playback = restoreTemporalSettings(configuration);
+    const glyphs = alphabet.manifest.glyphs;
+    const indexByChar = new Map(glyphs.map((glyph, index) => [glyph.character, index]));
+    const missing = [...new Set([...object.text].filter(char => char !== ' ' && !indexByChar.has(char)))];
+    if (missing.length) throw Error('Alphabet lacks ' + missing.join(' ') + '.');
+    const animated = [];
+    let x = 0;
+    for (const char of object.text) {
+      if (char === ' ') { x += .34; continue; }
+      const glyph = await alphabet.readGlyph(char);
+      root.add(glyph);
+      const bounds = new THREE.Box3().setFromObject(glyph);
+      const material = makeMaterial(alphabet.source, configuration, 0);
+      glyph.traverse(mesh => {
+        if (!mesh.isMesh) return;
+        for (const previous of [mesh.material].flat()) previous.dispose();
+        mesh.material = material;
+      });
+      glyph.position.set(x - bounds.min.x, -bounds.min.y, 0);
+      x += bounds.max.x - bounds.min.x + .065;
+      animated.push({material, char, index:indexByChar.get(char)});
+    }
+    for (const glyph of root.children) glyph.position.x -= x / 2;
+    return time => {
+      for (const {material, char, index} of animated) {
+        const sample = temporalSample(time * playback.speed, playback, index, glyphs.length, char.codePointAt(0));
+        material.uniforms.iTime.value = material.uniforms.u_time.value = playback.speed > 0 ? sample.time : 0;
+        material.uniforms.u_phase.value = playback.speed > 0 ? sample.phase : 0;
+      }
+    };
+  }
+
+  async function build(object, file) {
+    const root = new THREE.Group();
+    root.userData.sceneId = object.id;
+    const entry = {root, object};
+    try {
+      if (object.type === 'box') {
+        root.add(new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial({color:object.color})));
+      }
+      if (object.type === 'text') {
+        entry.text = new THREE.Group();
+        root.add(entry.text);
+        entry.animate = await buildText(entry.text, object, file);
+      }
+      if (object.type === 'model') {
+        const result = await modelLoader().parseAsync(await file.arrayBuffer(), '');
+        root.add(result.scene);
+      }
+      if (object.type === 'audio') {
+        listener ??= new THREE.AudioListener();
+        if (!listener.parent) camera.add(listener);
+        const buffer = await listener.context.decodeAudioData(await file.arrayBuffer());
+        const sound = new THREE.PositionalAudio(listener);
+        sound.setBuffer(buffer);
+        root.add(sound, new THREE.Mesh(new THREE.OctahedronGeometry(.13),
+          new THREE.MeshBasicMaterial({color:'#f5b77a', wireframe:true})));
+        entry.sound = sound;
+      }
+      apply(entry, object);
+      return entry;
+    } catch (error) {
+      dispose(root);
+      throw error;
+    }
+  }
+
+  function apply(entry, object) {
+    entry.object = object;
+    entry.root.position.fromArray(object.position);
+    entry.root.rotation.set(...object.rotation.map(THREE.MathUtils.degToRad));
+    entry.root.scale.fromArray(object.scale);
+    if (object.type === 'box') entry.root.children[0].material.color.set(object.color);
+    if (entry.sound) entry.sound.setVolume(object.volume);
+  }
+
+  function stopAudio() {
+    for (const {sound} of entries.values()) if (sound?.isPlaying) sound.stop();
+  }
+
+  return {
+    scene, camera, build, getAlphabet, disposal:entry => dispose(entry.root), stopAudio,
+    async resumeAudio() { if (listener?.context.state !== 'running') await listener?.context.resume(); },
+    setActive(value) { active = value; updateControls(); },
+    setEditable(value) { editable = value; updateControls(); },
+    setMode(mode) { transform.setMode(mode); },
+    setPassenger(value, position) {
+      passenger = value;
+      camera.rotation.order = 'YXZ';
+      if (value) {
+        camera.position.fromArray(position);
+        camera.rotation.set(0, 0, 0);
+      } else {
+        camera.position.set(5, 4, 7);
+        orbit.target.set(0, 1, 0);
+        orbit.update();
+      }
+      updateControls();
+    },
+    select(id) { selected = id; updateControls(); },
+    remove(id) {
+      const entry = entries.get(id);
+      if (!entry) return;
+      if (transform.object === entry.root) transform.detach();
+      scene.remove(entry.root);
+      dispose(entry.root);
+      entries.delete(id);
+    },
+    insert(entry) {
+      this.remove(entry.object.id);
+      entries.set(entry.object.id, entry);
+      scene.add(entry.root);
+      updateControls();
+    },
+    replace(all) {
+      for (const id of entries.keys()) this.remove(id);
+      for (const entry of all) this.insert(entry);
+    },
+    update(object) { apply(entries.get(object.id), object); },
+    frame(time, playing, previewTiming, playAudio) {
+      if (!passenger && orbit.enabled) orbit.update();
+      for (const {root, object, sound, animate, text} of entries.values()) {
+        const local = time - object.start;
+        const visible = local >= 0 && (object.end === null || time <= object.end);
+        root.visible = (!previewTiming || visible) && (!sound || !passenger);
+        if (animate) {
+          animate(time);
+          const entrance = previewTiming && object.enter ? THREE.MathUtils.smoothstep(local, 0, object.enter) : 1;
+          text.scale.setScalar(.6 + .4 * entrance);
+        }
+        if (sound) {
+          const audible = playing && visible && local < sound.buffer.duration;
+          if (!audible && sound.isPlaying) sound.stop();
+          if (audible && !sound.isPlaying && playAudio && listener.context.state === 'running') {
+            sound.offset = local;
+            sound.play();
+          }
+        }
+      }
+    }
+  };
+}

@@ -30,6 +30,7 @@ function showStep(index){
  $('prev-step').disabled=step===1;$('next-step').disabled=step===4;
  const mode=[1,3].includes(step)?'texture':'alphabet';
  if(mode!==creationMode||!mesh){creationMode=mode;if(mode==='texture')renderTexture();else{textureGeometry?.dispose();textureGeometry=null;renderSelected();}}
+ $('selected-title').hidden=mode==='texture';
  $('glyph-grid').hidden=mode==='texture';document.querySelector('.grid-title').hidden=mode==='texture';
 }
 document.querySelectorAll('[data-step]').forEach(b=>b.onclick=()=>showStep(Number(b.dataset.step)));
@@ -157,7 +158,7 @@ function writeControls(){
  }
  for(const input of profileControls)input.value=settings[input.dataset.profile];
  $('texture-scale-value').textContent=Number(settings.scale).toFixed(1);
- updateParameters();syncPlayback();
+ updateParameters();updateSpeedLabel();
 }
 function updateParameters(){
  const mode=$('extrusion').value;
@@ -318,15 +319,11 @@ for(const id of ['base-color','palette','texture-style','speed','duration','phas
    readControls();$('texture-scale-value').textContent=Number(settings.scale).toFixed(1);
    clock=Math.min(clock,settings.duration);
    if(id==='speed')previous=performance.now();
-   syncPlayback();updateUniforms();
+   updateSpeedLabel();updateUniforms();
  });
 }
-function updatePlaybackTime(){
- $('time-value').textContent=clock.toFixed(2)+' / '+Number(settings.duration).toFixed(2)+' s';
-}
-function syncPlayback(){
+function updateSpeedLabel(){
  $('speed-value').textContent=settings.speed+'×';
- updatePlaybackTime();
 }
 document.addEventListener('visibilitychange',()=>{previous=performance.now();});
 const preview=$('preview'),fullscreenButton=$('preview-fullscreen');
@@ -362,7 +359,7 @@ function frame(now){
  const dt=document.hidden?0:Math.max(0,(now-previous)/1000);previous=now;
  if(settings.speed>0){
   clock=advanceTime(clock,dt,settings);
-  updatePlaybackTime();updateUniforms();
+  updateUniforms();
  }
  const width=Math.max(2,Math.floor(canvas.clientWidth)),height=Math.max(2,Math.floor(canvas.clientHeight));
  const pixelRatio=Math.min(window.devicePixelRatio||1,2);
@@ -412,7 +409,6 @@ function renderTexture(){
  textureGeometry?.dispose();
  textureGeometry=new THREE.PlaneGeometry(1.4,1.4);
  mesh=new THREE.Mesh(textureGeometry,activeMaterials[0]);scene.add(mesh);updateUniforms();
- $('selected-title').textContent='Texture · Plane';
 }
 
 let materialImportRequest=0;

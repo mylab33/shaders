@@ -5,7 +5,7 @@
 <title>ShaderLab · Material Studio</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="./style.css?v=preview1">
+<link rel="stylesheet" href="./style.css?v=labels1">
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.181.2/build/three.module.js",
 "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.181.2/examples/jsm/",
@@ -107,11 +107,11 @@
 <a href="./docs/voxen-alphabet-v1.md" target="_blank" rel="noopener">VXA v1 / Voxen import contract</a></section>
 <div class="toolbar nav-bottom"><button id="prev-step">Previous</button><button id="next-step">Next</button></div>
 <p id="ai-status" role="status"></p></section>
-<section class="preview" id="preview"><div class="preview-header"><strong id="selected-title">A · U0041</strong>
+<section class="preview" id="preview"><div class="preview-header"><strong id="selected-title" hidden>A · U0041</strong>
 <div class="toolbar"><button id="preview-fullscreen" type="button" aria-controls="preview" aria-pressed="false">Fullscreen</button></div></div>
-<div class="playback-controls"><label class="playback-speed">Speed <input id="speed" type="range" min="0" max="3" step=".01" value="0"><output id="speed-value" for="speed">0×</output></label><output id="time-value" aria-live="off">0.00 / 8.00 s</output></div>
+<div class="playback-controls"><label class="playback-speed">Speed <input id="speed" type="range" min="0" max="3" step=".01" value="0"><output id="speed-value" for="speed">0×</output></label></div>
 <canvas id="canvas" aria-label="Interactive WebGL2 3D preview"></canvas>
 <div class="preview-foot"><span>Rotate: drag · zoom: wheel / pinch</span><span>WebGL2 · Real time</span></div>
 <h2 class="grid-title">Alphabet <span id="grid-count">62</span></h2>
 <div id="glyph-grid" class="glyph-grid" aria-label="Select a glyph"></div></section></main>
-<script type="module" src="./src/main.js?v=preview1"></script></body></html>
+<script type="module" src="./src/main.js?v=labels1"></script></body></html>

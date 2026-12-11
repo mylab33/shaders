@@ -5,7 +5,7 @@
 <title>ShaderLab · Material Studio</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="./style.css?v=speed1">
+<link rel="stylesheet" href="./style.css?v=preview1">
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.181.2/build/three.module.js",
 "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.181.2/examples/jsm/",
@@ -52,7 +52,7 @@
 <label class="check"><input id="extra-punctuation" type="checkbox"> Punctuation</label>
 <label>Additional characters <input id="custom-chars" placeholder="ñ ¡ ¿ ß …"></label>
 <p class="subtle">A–Z, a–z, 0–9 : always included. Geometry follows font outlines.</p></section>
-<section class="step-panel" data-panel="1" hidden><h2 id="material-heading">Texture</h2><div id="texture-options" hidden><label>Preview shape <select id="texture-shape"><option>Plane</option><option>Sphere</option><option>Cube</option><option>Cylinder</option></select></label><label class="check"><input id="seamless" type="checkbox"> Seamless (AI instruction)</label></div><details><summary>Import external shader</summary><label>Material file (GLSL, VXMAT or ShaderLab ZIP) <input id="material-file" type="file" accept=".zip,.vxa,.vxmat,.glsl,.frag,.fs,.txt"></label><label>Paste GLSL or Shadertoy source<textarea id="external-source" rows="8" spellcheck="false"></textarea></label><button id="import-paste" type="button">Convert and import</button><p id="import-status" role="status"></p></details>
+<section class="step-panel" data-panel="1" hidden><h2 id="material-heading">Texture</h2><details><summary>Import external shader</summary><label>Material file (GLSL, VXMAT or ShaderLab ZIP) <input id="material-file" type="file" accept=".zip,.vxa,.vxmat,.glsl,.frag,.fs,.txt"></label><label>Paste GLSL or Shadertoy source<textarea id="external-source" rows="8" spellcheck="false"></textarea></label><button id="import-paste" type="button">Convert and import</button><p id="import-status" role="status"></p></details>
 <div id="texture-editor" style="display:grid;gap:13px"><label>Base color <input id="base-color" type="color" value="#bcbcbc"></label><label>Palette <select id="palette"><option>Neutral</option><option>Warm</option><option>Cool</option><option>Monochrome</option><option>Vibrant</option></select></label>
 <label>Style <select id="texture-style"><option>Neutral</option><option>Organic</option><option>Geometric</option><option>Metallic</option><option>Neon</option><option>Stone</option></select></label>
 <label>UV scale <input id="texture-scale" type="range" min=".1" max="8" step=".1" value="1"><output id="texture-scale-value">1.0</output></label>
@@ -109,9 +109,9 @@
 <p id="ai-status" role="status"></p></section>
 <section class="preview" id="preview"><div class="preview-header"><strong id="selected-title">A · U0041</strong>
 <div class="toolbar"><button id="preview-fullscreen" type="button" aria-controls="preview" aria-pressed="false">Fullscreen</button></div></div>
-<div class="timeline"><label class="playback-speed">Speed <input id="speed" type="range" min="0" max="3" step=".01" value="0"><output id="speed-value" for="speed">0×</output></label><input id="timeline" type="range" min="0" max="8" step=".001" value="0" aria-label="Playback time"><output id="time-value">0.00 / 8.00 s</output></div>
+<div class="playback-controls"><label class="playback-speed">Speed <input id="speed" type="range" min="0" max="3" step=".01" value="0"><output id="speed-value" for="speed">0×</output></label><output id="time-value" aria-live="off">0.00 / 8.00 s</output></div>
 <canvas id="canvas" aria-label="Interactive WebGL2 3D preview"></canvas>
 <div class="preview-foot"><span>Rotate: drag · zoom: wheel / pinch</span><span>WebGL2 · Real time</span></div>
 <h2 class="grid-title">Alphabet <span id="grid-count">62</span></h2>
 <div id="glyph-grid" class="glyph-grid" aria-label="Select a glyph"></div></section></main>
-<script type="module" src="./src/main.js?v=lighting1"></script></body></html>
+<script type="module" src="./src/main.js?v=preview1"></script></body></html>

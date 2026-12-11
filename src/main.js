@@ -7,11 +7,14 @@ import {DEFAULT_SETTINGS,NEUTRAL_MATERIAL,characters,glyphId} from './format.js?
 import {FONT_OPTIONS,loadFont,parseFont,buildGeometry,buildPreviewEdges} from './geometry.js?v=edges1';
 import {buildAlphabetArchive,exportPackage,importMaterialArchive} from './package.js?v=scenes1';
 import {initSceneEditor} from './scene-editor.js';
-import {initAI} from './ai.js?v=scenes1';
-import {initPhotoEditor,isPhotoFile} from './photo-editor.js?v=photo2';
+import {initAI} from './ai.js?v=local-files1';
+import {initPhotoEditor,isPhotoFile} from './photo-editor.js?v=local-files1';
 import {outlineFont} from './photo-glyphs.js?v=photo2';
 
 const $=id=>document.getElementById(id);
+for(const button of document.querySelectorAll('[data-file-input]')){
+ button.onclick=()=>$(button.dataset.fileInput).click();
+}
 const status=$('status'),source=$('source'),sourceRefine=$('source-refine');
 const errors=$('errors'),errorsRefine=$('errors-refine');
 let creationMode='texture',textureGeometry=null;
@@ -310,15 +313,16 @@ fontSelector.onchange=()=>{
   setPhotoFont(photoDraft,Object.keys(photoDraft)[0]);
  }else if(!fontSelector.value.startsWith('__'))chooseFont(fontSelector.value);
 };
-$('font-upload').onchange=async e=>{
+$('font-file').onchange=async e=>{
  const file=e.target.files?.[0];
  e.target.value='';
  if(!file||photoEditor.isGenerating())return;
  if(isPhotoFile(file)){
   ++fontRequest;
-  await photoEditor.importImage(file);
+  photoEditor.selectImage(file);
   return;
  }
+ photoEditor.clearSelection();
  try{
   if(file.size>16*1024*1024)throw Error('Font limited to 16 MB');
   const ticket=++fontRequest;
@@ -327,7 +331,8 @@ $('font-upload').onchange=async e=>{
   const data=parseFont(bytes,file.name);
   fontData=data;settings.family=data.name;fontSelector.value='__import__';loadedPackage=null;clearPhotoFont();
   await installGridFont(data);if(ticket!==fontRequest)return;clearCache();renderSelected();scheduleSave();
- }catch(error){announce(error.message,true);}
+  announce(file.name+' imported.');
+ }catch(error){if(ticket===fontRequest)announce(error.message,true);}
 };
 $('font-weight').onchange=()=>{
  const isInter=fontSelector.value.includes('/inter'),prefix=isInter?'Inter':'Roboto';

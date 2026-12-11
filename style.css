@@ -71,6 +71,7 @@ body.preview-expanded{overflow:hidden}
 .scene-editor{display:grid;align-content:start;gap:15px}
 .scene-editor form,.scene-object-form,#scene-object-transform{display:grid;gap:9px}
 .scene-editor details label,.scene-asset-actions,#scene-object details{margin-top:9px}
+[data-file-input]{min-height:44px}
 .scene-fields,.scene-files{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:end}
 .scene-fields label:first-child{min-width:0}
 .scene-vector{border:1px solid #34445a;border-radius:8px;margin:0;padding:8px;min-width:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}

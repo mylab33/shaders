@@ -5,7 +5,7 @@
 <title>ShaderLab · Material Studio</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="./style.css?v=controls1">
+<link rel="stylesheet" href="./style.css?v=gesture1">
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.181.2/build/three.module.js",
 "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.181.2/examples/jsm/",
@@ -113,10 +113,9 @@
 <label class="preview-control"><span>UV scale</span><input id="texture-scale" type="range" min=".1" max="8" step=".1" value="1"><output id="texture-scale-value" for="texture-scale">1.0</output></label>
 <label class="preview-control"><span>Speed</span><input id="speed" type="range" min="0" max="3" step=".01" value="0"><output id="speed-value" for="speed">0×</output></label>
 </div>
-<button id="preview-fullscreen" type="button" aria-controls="preview" aria-pressed="false">Fullscreen</button>
 </div>
-<canvas id="canvas" aria-label="Interactive WebGL2 3D preview"></canvas>
-<div class="preview-foot"><span>Rotate: drag · zoom: wheel / pinch</span><span>WebGL2 · Real time</span></div>
+<canvas id="canvas" tabindex="0" aria-label="Interactive 3D preview" aria-describedby="fullscreen-help" aria-keyshortcuts="Enter Escape"></canvas>
+<div class="preview-foot"><span>Rotate: drag · zoom: wheel / pinch</span><span id="fullscreen-help">Fullscreen: double-click, double-tap or Enter</span></div>
 <h2 class="grid-title">Alphabet <span id="grid-count">62</span></h2>
 <div id="glyph-grid" class="glyph-grid" aria-label="Select a glyph"></div></section></main>
-<script type="module" src="./src/main.js?v=controls1"></script></body></html>
+<script type="module" src="./src/main.js?v=gesture1"></script></body></html>

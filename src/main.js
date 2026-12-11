@@ -326,34 +326,65 @@ function updateSpeedLabel(){
  $('speed-value').textContent=settings.speed+'×';
 }
 document.addEventListener('visibilitychange',()=>{previous=performance.now();});
-const preview=$('preview'),fullscreenButton=$('preview-fullscreen');
-let expandedPreview=false;
-function syncFullscreen(){
- const fullscreen=expandedPreview||document.fullscreenElement===preview;
- fullscreenButton.textContent=fullscreen?'Exit fullscreen':'Fullscreen';
- fullscreenButton.setAttribute('aria-pressed',String(fullscreen));
-}
+let expandedPreview=false,fullscreenPending=false;
+const outsidePreview=[document.querySelector('header'),document.querySelector('.editor')];
 function setExpandedPreview(expanded){
  expandedPreview=expanded;
  document.body.classList.toggle('preview-expanded',expanded);
- document.querySelector('header').inert=expanded;
- document.querySelector('.editor').inert=expanded;
- syncFullscreen();
+ for(const element of outsidePreview)element.inert=expanded;
+ canvas.focus({preventScroll:true});
 }
-fullscreenButton.onclick=async()=>{
+async function toggleFullscreen(){
+ if(fullscreenPending)return;
  if(expandedPreview){setExpandedPreview(false);return;}
- if(document.fullscreenElement===preview){await document.exitFullscreen();return;}
- if(document.fullscreenEnabled&&preview.requestFullscreen){
-  try{await preview.requestFullscreen();return;}catch{}
+ fullscreenPending=true;
+ try{
+  if(document.fullscreenElement===canvas){await document.exitFullscreen();return;}
+  if(document.fullscreenEnabled&&canvas.requestFullscreen){
+   try{await canvas.requestFullscreen();return;}catch{}
+  }
+  setExpandedPreview(true);
+ }finally{
+  fullscreenPending=false;
  }
- setExpandedPreview(true);
-};
-document.addEventListener('fullscreenchange',syncFullscreen);
+}
+
+const MAX_TAP_DISTANCE=24,MAX_TAP_INTERVAL=350;
+let contact,previousTap,lastTouchEnd=-Infinity;
+const tapDistance=(first,second)=>Math.hypot(first.clientX-second.clientX,first.clientY-second.clientY);
+function resetTap(){contact=previousTap=undefined;}
+canvas.addEventListener('pointerdown',event=>{
+ if(event.pointerType!=='touch')return;
+ if(!event.isPrimary){resetTap();return;}
+ contact=event;
+});
+canvas.addEventListener('pointermove',event=>{
+ if(contact?.pointerId===event.pointerId&&tapDistance(contact,event)>MAX_TAP_DISTANCE)resetTap();
+});
+canvas.addEventListener('pointercancel',event=>{
+ if(event.pointerType==='touch')resetTap();
+});
+canvas.addEventListener('pointerup',event=>{
+ if(event.pointerType!=='touch')return;
+ lastTouchEnd=event.timeStamp;
+ const start=contact;
+ contact=undefined;
+ if(start?.pointerId!==event.pointerId||event.timeStamp-start.timeStamp>MAX_TAP_INTERVAL||
+    tapDistance(start,event)>MAX_TAP_DISTANCE){previousTap=undefined;return;}
+ if(previousTap&&event.timeStamp-previousTap.timeStamp<=MAX_TAP_INTERVAL&&
+    tapDistance(previousTap,event)<=MAX_TAP_DISTANCE){
+  previousTap=undefined;
+  toggleFullscreen();
+ }else previousTap=event;
+});
+canvas.addEventListener('dblclick',event=>{
+ if(event.timeStamp-lastTouchEnd>MAX_TAP_INTERVAL)toggleFullscreen();
+});
+canvas.addEventListener('keydown',event=>{
+ if(event.key==='Enter'&&!event.repeat){event.preventDefault();toggleFullscreen();}
+});
 document.addEventListener('keydown',event=>{
- if(event.key==='Escape'&&expandedPreview){
-  setExpandedPreview(false);
-  fullscreenButton.focus();
- }
+ if(event.key==='Escape'&&expandedPreview)setExpandedPreview(false);
 });
 function frame(now){
  const dt=document.hidden?0:Math.max(0,(now-previous)/1000);previous=now;

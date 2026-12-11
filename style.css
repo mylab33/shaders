@@ -24,6 +24,7 @@ details>label,details>textarea,details>pre,details>button{margin-top:12px}
 .parameters{display:grid;grid-template-columns:1fr 1fr;gap:12px}.colors{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
 .preview{padding:16px;display:flex;flex-direction:column;gap:12px;min-width:0}
 .preview-header,.preview-foot{display:flex;gap:12px;justify-content:space-between;align-items:center}
+.preview-header>.toolbar{margin-left:auto}
 .preview-foot{font-size:11px;color:#8998af;flex-wrap:wrap}
 #canvas{width:100%;height:min(52vh,570px);min-height:270px;background:radial-gradient(ellipse at 50% 45%,#243145,#0e1523 70%);border-radius:12px;border:1px solid #2c3850;touch-action:none;display:block}
 .grid-title{margin:5px 0 0}.glyph-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(56px,1fr));gap:6px;max-height:34vh;overflow:auto;padding:3px}

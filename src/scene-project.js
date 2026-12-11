@@ -1,5 +1,5 @@
 import JSZip from 'jszip';
-import {download} from './package.js?v=scenes1';
+import {download, readZip} from './package.js?v=import-formats1';
 
 export const ASSET_TYPES = {alphabet:'zip', model:'glb', audio:'audio'};
 const OBJECT_TYPES = ['box', 'text', 'model', 'audio'];
@@ -93,10 +93,12 @@ export function checkAssets(scene, files) {
 
 export async function openScene(file) {
   if (file.size > MAX_PROJECT_BYTES + 1024 * 1024) throw Error('Scene archive exceeds 193 MB.');
-  const zip = await JSZip.loadAsync(await file.arrayBuffer());
+  const zip = await readZip(await file.arrayBuffer(), 'a ShaderLab scene ZIP');
   const manifest = zip.file('manifest.json');
-  if (!manifest) throw Error('Scene manifest.json is missing.');
-  const scene = validateScene(JSON.parse(await manifest.async('string')));
+  if (!manifest) throw Error('Choose a ZIP saved using Export scene ZIP.');
+  const descriptor = JSON.parse(await manifest.async('string'));
+  if (descriptor?.format !== 'shaderlab-scene') throw Error('Choose a ZIP saved using Export scene ZIP.');
+  const scene = validateScene(descriptor);
   const files = new Map();
   for (const asset of scene.assets) {
     const entry = zip.file(assetPath(asset));

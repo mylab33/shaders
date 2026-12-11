@@ -47,9 +47,79 @@ export async function exportPackage(options) {
   const name=options.full?'alphabet-vxa-v1.zip':glyphId(options.glyphs[0])+'.vxa.zip';
   download(await buildAlphabetArchive(options),name);
 }
-async function readManifest(zip) {
+function isZip(bytes) {
+  const header = ArrayBuffer.isView(bytes)
+    ? new Uint8Array(bytes.buffer, bytes.byteOffset, Math.min(bytes.byteLength, 4))
+    : new Uint8Array(bytes, 0, Math.min(bytes.byteLength, 4));
+  return header[0] === 0x50 && header[1] === 0x4b &&
+    ((header[2] === 3 && header[3] === 4) || (header[2] === 5 && header[3] === 6));
+}
+
+export async function readZip(bytes, expected) {
+  if (!isZip(bytes)) throw Error('Choose ' + expected + '. The selected file is not a ZIP archive.');
+  try {
+    return await JSZip.loadAsync(bytes);
+  } catch {
+    throw Error('The ZIP archive is incomplete, damaged, or unsupported. Choose a complete copy of ' + expected + '.');
+  }
+}
+
+export async function readMaterialFile(file) {
+  const header = await file.slice(0, 4).arrayBuffer();
+  if (isZip(header) || /\.(?:zip|vxa|vxmat)$/i.test(file.name)) {
+    return importMaterialArchive(await file.arrayBuffer());
+  }
+  if (file.size > 2 * 1024 * 1024) throw Error('GLSL source limited to 2 MB.');
+  const bytes = await file.arrayBuffer();
+  let source;
+  try {
+    source = new TextDecoder('utf-8', {fatal:true}).decode(bytes);
+  } catch {
+    throw Error('Choose a GLSL text file or a ShaderLab VXA or VXMAT ZIP.');
+  }
+  if (source.includes('\0')) throw Error('Choose a GLSL text file or a ShaderLab VXA or VXMAT ZIP.');
+  return {source, settings:{}};
+}
+
+const MAX_FONT_BYTES = 16 * 1024 * 1024;
+const FONT_SIZE_ERROR = 'Font files are limited to 16 MB.';
+
+export async function readFontFile(file) {
+  if (file.size > MAX_FONT_BYTES) throw Error(FONT_SIZE_ERROR);
+  const bytes = await file.arrayBuffer();
+  if (!isZip(bytes) && !/\.zip$/i.test(file.name)) return {bytes, name:file.name};
+
+  const zip = await readZip(bytes, 'a ZIP containing a font');
+  const fonts = Object.values(zip.files)
+    .filter(entry => !entry.dir && !entry.name.startsWith('__MACOSX/') &&
+      /\.(?:ttf|otf|woff)$/i.test(entry.name) && !entry.name.split('/').at(-1).startsWith('._'));
+  const regular = fonts.find(entry => /(?:^|[-_ ])regular\.(?:ttf|otf|woff)$/i.test(entry.name.split('/').at(-1)));
+  const font = regular ?? fonts.find(entry => !/italic|oblique/i.test(entry.name.split('/').at(-1))) ?? fonts[0];
+  if (!font) throw Error('The ZIP must contain a TTF, OTF, or WOFF font.');
+
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let size = 0;
+    const stream = font.internalStream('uint8array');
+    stream.on('data', chunk => {
+      size += chunk.length;
+      if (size > MAX_FONT_BYTES) {
+        stream.pause();
+        reject(Error(FONT_SIZE_ERROR));
+      } else {
+        chunks.push(chunk);
+      }
+    }).on('error', () => reject(Error('The font could not be read from the ZIP.')))
+      .on('end', () => {
+        const name = font.name.split('/').at(-1);
+        new Blob(chunks).arrayBuffer().then(bytes => resolve({bytes, name}), reject);
+      }).resume();
+  });
+}
+
+async function readManifest(zip, expected) {
   const file=zip.file('manifest.json');
-  if(!file)throw Error('Missing manifest.json');
+  if(!file)throw Error('Missing manifest.json. Choose '+expected+'.');
   return JSON.parse(await file.async('string'));
 }
 
@@ -65,8 +135,9 @@ async function readMaterial(zip, descriptor) {
 }
 
 export async function importMaterialArchive(file) {
-  const zip=await JSZip.loadAsync(file);
-  const manifest=await readManifest(zip);
+  const expected='a ShaderLab VXA or VXMAT ZIP';
+  const zip=await readZip(file, expected);
+  const manifest=await readManifest(zip, expected);
   if(manifest?.version!==1)throw Error('Use a ShaderLab VXA v1 or VXMAT v1 archive.');
   if(manifest.format==='vxmat'){
     const {source,parameters}=await readMaterial(zip,{
@@ -92,8 +163,12 @@ export async function importMaterialArchive(file) {
 }
 
 export async function importPackage(file, loader = new GLTFLoader()) {
-  const zip=await JSZip.loadAsync(file);
-  const manifest=validateManifest(await readManifest(zip));
+  const bytes=file instanceof Blob?await file.arrayBuffer():file;
+  const expected='a ShaderLab alphabet VXA ZIP';
+  const zip=await readZip(bytes, expected);
+  const descriptor=await readManifest(zip, expected);
+  if(descriptor?.format!=='voxen-alphabet')throw Error('Choose an alphabet ZIP exported from ShaderLab with Export Full.');
+  const manifest=validateManifest(descriptor);
   const material=await readMaterial(zip,manifest.material??{source:''});
   const fontFile=manifest.font?.file?zip.file(manifest.font.file):null;
   const geometry=new Map();

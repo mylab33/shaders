@@ -23,9 +23,20 @@ details{border:1px solid #34445a;padding:12px;border-radius:8px}details>summary{
 details>label,details>textarea,details>pre,details>button{margin-top:12px}
 .parameters{display:grid;grid-template-columns:1fr 1fr;gap:12px}.colors{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
 .preview{padding:16px;display:flex;flex-direction:column;gap:12px;min-width:0}
-.preview-header,.preview-foot{display:flex;gap:12px;justify-content:space-between;align-items:center}
-.preview-header>.toolbar{margin-left:auto}
-.preview-foot{font-size:11px;color:#8998af;flex-wrap:wrap}
+.preview-header,.preview-foot{display:flex;gap:12px;align-items:center}
+.preview-header{flex-wrap:wrap}
+.preview-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;flex:1 1 260px;max-width:520px;min-width:0}
+.preview-control{display:grid;grid-template-columns:auto minmax(32px,1fr) 4ch;align-items:center;gap:6px;white-space:nowrap}
+.preview-control input{width:100%;min-width:0;margin:0}
+.preview-control output{text-align:right;font-variant-numeric:tabular-nums}
+#preview-fullscreen{margin-left:auto;white-space:nowrap}
+@media(max-width:560px){
+  .preview-header{gap:10px}
+  .preview-controls{order:1;flex-basis:100%;max-width:none}
+  .preview-control{grid-template-columns:1fr auto;gap:4px 8px}
+  .preview-control input{grid-column:1/-1;grid-row:2}
+}
+.preview-foot{justify-content:space-between;font-size:11px;color:#8998af;flex-wrap:wrap}
 #canvas{width:100%;height:min(52vh,570px);min-height:270px;background:radial-gradient(ellipse at 50% 45%,#243145,#0e1523 70%);border-radius:12px;border:1px solid #2c3850;touch-action:none;display:block}
 .grid-title{margin:5px 0 0}.glyph-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(56px,1fr));gap:6px;max-height:34vh;overflow:auto;padding:3px}
 .glyph-grid button{min-height:60px;font-size:30px;display:flex;align-items:center;justify-content:center;border-radius:9px;background:#172333}
@@ -38,7 +49,6 @@ details>label,details>textarea,details>pre,details>button{margin-top:12px}
 @media(max-width:920px){header{flex-wrap:wrap;padding:10px 14px}header span{display:none}main{display:flex;flex-direction:column}.editor{max-height:none;overflow:visible;padding:13px;border-right:0}
 .preview{order:-1;padding:12px;background:#101a29}#canvas{height:35vh;min-height:210px}.glyph-grid{max-height:132px;grid-template-columns:repeat(auto-fill,minmax(48px,1fr))}
 .glyph-grid button{min-height:50px;font-size:25px}#steps button{min-width:60px}.parameters{grid-template-columns:1fr 1fr}}
-.playback-controls{display:flex;align-items:center;gap:10px;padding:10px;flex-wrap:wrap}.playback-speed{display:flex;align-items:center;gap:6px;flex:0 1 185px}.playback-speed input{width:100%;min-width:70px}.playback-speed output{min-width:32px}.playback-controls output{font-variant-numeric:tabular-nums}
 .photo-tools,.photo-tools fieldset{display:grid;gap:9px}
 .photo-adjust-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(93px,1fr));gap:9px;align-items:end}
 .photo-tools fieldset{padding:9px;border:1px solid #3f526b;border-radius:8px;min-width:0}

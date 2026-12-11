@@ -314,7 +314,7 @@ for(const id of ['extrusion','depth','bevel','radius','segments','twist',...prof
   readControls();updateParameters();clearCache();renderSelected();
  });
 }
-for(const id of ['base-color','palette','texture-style','speed','duration','phase-mode','phase-spread','front','back','side']){
+for(const id of ['base-color','palette','texture-style','texture-scale','speed','duration','phase-mode','phase-spread','front','back','side']){
  $(id).addEventListener('input',()=>{
    readControls();$('texture-scale-value').textContent=Number(settings.scale).toFixed(1);
    clock=Math.min(clock,settings.duration);

@@ -19,7 +19,7 @@ export async function glbForGeometry(geometry,character,settings) {
   colors.forEach(m=>m.dispose());
   return glb;
 }
-export async function exportPackage({glyphs,geometryFor,settings,fontData,source,full=false,onProgress=()=>{}}) {
+export async function exportPackage({glyphs,geometryFor,settings,fontData,source,disposeGeometry=false,full=false,onProgress=()=>{}}) {
   const zip=new JSZip();
   const fontFile=fontData?.bytes?'fonts/source.'+(fontData.name?.toLowerCase().endsWith('.otf')?'otf':
     fontData.name?.toLowerCase().endsWith('.ttf')?'ttf':'woff'):null;
@@ -35,7 +35,9 @@ export async function exportPackage({glyphs,geometryFor,settings,fontData,source
   },null,2));
   if(fontFile)zip.file(fontFile,fontData.bytes);
   for(let i=0;i<glyphs.length;i++){
-    const char=glyphs[i];zip.file('glyphs/'+glyphId(char)+'.glb',await glbForGeometry(geometryFor(char),char,settings));
+    const char=glyphs[i],geometry=geometryFor(char);
+    try{zip.file('glyphs/'+glyphId(char)+'.glb',await glbForGeometry(geometry,char,settings));}
+    finally{if(disposeGeometry)geometry.dispose();}
     onProgress(i+1,glyphs.length);
     if(i%4===3)await new Promise(resolve=>setTimeout(resolve,0));
   }

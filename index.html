@@ -68,12 +68,24 @@
 <label>Effort <select id="ai-effort"><option>low</option><option selected>medium</option><option>high</option></select></label>
 <div class="toolbar"><button id="ai-test">Test key</button><button id="ai-clear">Disconnect</button></div></details></div></section>
 <section class="step-panel" data-panel="2" hidden><h2>Real geometry</h2>
-<label>Extrusion <select id="extrusion"><option>Flat</option><option>Linear</option><option>Bevel</option><option>Inflated</option><option>Twist</option><option>Outline</option></select></label>
+<label>Extrusion <select id="extrusion"><option>Flat</option><option>Linear</option><option>Bevel</option><option>Inflated</option><option>Twist</option><option>Outline</option><option>Taper</option><option>Sweep</option><option>Stepped</option><option>Layered</option><option>Fluted</option><option>Balloon</option></select></label>
 <div class="parameters"><label data-for="depth">Depth <input id="depth" type="number" min=".001" max="2" step=".01" value=".24"></label>
 <label data-for="bevel">Bevel <input id="bevel" type="number" min="0" max=".2" step=".005" value=".04"></label>
 <label data-for="radius">Radius <input id="radius" type="number" min=".002" max=".4" step=".005" value=".06"></label>
 <label data-for="segments">Segments <input id="segments" type="number" min="2" max="32" step="1" value="8"></label>
-<label data-for="twist">Twist (°) <input id="twist" type="number" min="-720" max="720" step="15" value="90"></label></div>
+<label data-for="twist">Twist (°) <input id="twist" type="number" min="-720" max="720" step="15" value="90"></label>
+
+<label data-modes="Taper">Back scale (%) <input id="taper-scale" data-profile="taperScale" type="number" min="20" max="180" step="5" value="60"></label>
+<label data-modes="Taper">Taper curve <input id="taper-curve" data-profile="taperCurve" type="number" min=".35" max="3" step=".05" value="1"></label>
+<label data-modes="Sweep">Sweep distance <input id="sweep-distance" data-profile="sweepDistance" type="number" min="0" max="2" step=".01" value=".24"></label>
+<label data-modes="Sweep">Sweep direction (°) <input id="sweep-angle" data-profile="sweepAngle" type="number" min="-360" max="360" step="5" value="0"></label>
+<label data-modes="Stepped">Steps <input id="step-count" data-profile="stepCount" type="number" min="2" max="9" step="1" value="4"></label>
+<label data-modes="Stepped">Shrink per step (%) <input id="step-shrink" data-profile="stepShrink" type="number" min="2" max="22" step="1" value="12"></label>
+<label data-modes="Layered">Layers <input id="layer-count" data-profile="layerCount" type="number" min="2" max="12" step="1" value="5"></label>
+<label data-modes="Layered">Gap (%) <input id="layer-gap" data-profile="layerGap" type="number" min="5" max="80" step="1" value="45"></label>
+<label data-modes="Fluted">Grooves <input id="flute-count" data-profile="fluteCount" type="number" min="4" max="24" step="1" value="14"></label>
+<label data-modes="Fluted">Groove depth (%) <input id="flute-depth" data-profile="fluteDepth" type="number" min="1" max="28" step="1" value="14"></label>
+<label data-modes="Balloon">Puff (%) <input id="balloon-puff" data-profile="balloonPuff" type="number" min="5" max="80" step="1" value="60"></label></div>
 <h3>GLB fallback face colors</h3><div class="colors">
 <label>Front<input id="front" type="color" value="#bcbcbc"></label>
 <label>Back<input id="back" type="color" value="#888888"></label>
@@ -104,4 +116,4 @@
 <div class="toolbar"><label class="check"><input id="lighting" type="checkbox" checked> Preview lighting</label><label>Ambient light <input id="ambient" type="range" min="0" max="2" step=".05" value="1.15"></label></div><div class="preview-foot"><span>Rotate: drag · zoom: wheel / pinch</span><span>WebGL2 · Real time</span></div>
 <h2 class="grid-title">Alphabet <span id="grid-count">62</span></h2>
 <div id="glyph-grid" class="glyph-grid" aria-label="Select a glyph"></div></section></main>
-<script type="module" src="./src/main.js?v=fullscreen1"></script></body></html>
+<script type="module" src="./src/main.js?v=profiles1"></script></body></html>

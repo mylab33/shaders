@@ -6,6 +6,8 @@ export const NEUTRAL_MATERIAL = 'vec4 material(vec3 position, vec2 uv, float tim
 export const DEFAULT_SETTINGS = Object.freeze({
   family:'Roboto', weight:'400', italic:false, extras:false, punctuation:false,
   extrusion:'Flat', depth:.24, bevel:.04, radius:.06, segments:8, twist:90,
+  taperScale:60, taperCurve:1, sweepDistance:.24, sweepAngle:0, stepCount:4, stepShrink:12,
+  layerCount:5, layerGap:45, fluteCount:14, fluteDepth:14, balloonPuff:60,
   baseColor:'#bcbcbc', palette:'Neutral', style:'Neutral', scale:1, animation:'None', speed:1,duration:8,loop:true,phaseMode:'Synchronized',phaseSpread:1,
   front:'#bcbcbc', back:'#888888', side:'#777777'
 });

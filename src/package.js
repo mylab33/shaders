@@ -1,4 +1,4 @@
-import {temporalContract} from './temporal.js';
+import {temporalContract} from './temporal.js?v=speed1';
 
 import JSZip from 'jszip';
 import * as THREE from 'three';

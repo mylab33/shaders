@@ -1,12 +1,12 @@
-import {temporalSettings,advanceTime,temporalSample,temporalContract} from './temporal.js';
+import {temporalSettings,restoreTemporalSettings,advanceTime,temporalSample,temporalContract} from './temporal.js?v=speed1';
 import {convertShader} from './import-shader.js';
 
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
-import {DEFAULT_SETTINGS,NEUTRAL_MATERIAL,characters,glyphId} from './format.js?v=profiles1';
+import {DEFAULT_SETTINGS,NEUTRAL_MATERIAL,characters,glyphId} from './format.js?v=speed1';
 import {FONT_OPTIONS,loadFont,parseFont,buildGeometry} from './geometry.js?v=profiles1';
-import {exportPackage,importMaterialArchive} from './package.js?v=profiles1';
-import {initAI} from './ai.js?v=draft1';
+import {exportPackage,importMaterialArchive} from './package.js?v=speed1';
+import {initAI} from './ai.js?v=speed1';
 import {initPhotoEditor,isPhotoFile} from './photo-editor.js?v=photo2';
 import {outlineFont} from './photo-glyphs.js?v=photo2';
 
@@ -17,7 +17,7 @@ let creationMode='texture',textureGeometry=null;
 let settings={...DEFAULT_SETTINGS},glyphs=characters(),selected='A';
 let photoOutlines=null,photoDraft=null;
 let fontData=null,geometryCache=new Map(),loadedPackage=null,fontRequest=0;
-let activeSource=NEUTRAL_MATERIAL,activeMaterials=[],mesh=null,step=0,playing=false,clock=0,previous=performance.now();
+let activeSource=NEUTRAL_MATERIAL,activeMaterials=[],mesh=null,step=0,clock=0,previous=performance.now();
 source.value=NEUTRAL_MATERIAL;sourceRefine.value=source.value;
 
 function announce(message,isError=false){
@@ -136,9 +136,10 @@ function readControls(){
   ...settings,baseColor:$('base-color').value,extras:$('extra-accents').checked,punctuation:$('extra-punctuation').checked,
   weight:$('font-weight').value,italic:$('font-italic').checked,
   palette:$('palette').value,style:$('texture-style').value,
-  scale:Number($('texture-scale').value),animation:$('animation').value,
-  speed:Number($('speed').value),duration:Number($('duration').value),loop:$('loop').checked,
-  phaseMode:$('phase-mode').value,phaseSpread:Number($('phase-spread').value),extrusion:$('extrusion').value,
+  scale:Number($('texture-scale').value),
+  ...temporalSettings({speed:$('speed').value,duration:$('duration').value,
+   phaseMode:$('phase-mode').value,phaseSpread:$('phase-spread').value}),
+  extrusion:$('extrusion').value,
   depth:Number($('depth').value),bevel:Number($('bevel').value),
   radius:Number($('radius').value),segments:Number($('segments').value),
   twist:Number($('twist').value),front:$('front').value,back:$('back').value,side:$('side').value
@@ -147,8 +148,8 @@ function readControls(){
 function writeControls(){
  for(const [id,value] of [['base-color',settings.baseColor],['extra-accents',settings.extras],['extra-punctuation',settings.punctuation],
  ['font-weight',settings.weight],['font-italic',settings.italic],['palette',settings.palette],
- ['texture-style',settings.style],['texture-scale',settings.scale],['animation',settings.animation],
- ['duration',settings.duration],['loop',settings.loop],['phase-mode',settings.phaseMode],
+ ['texture-style',settings.style],['texture-scale',settings.scale],
+ ['duration',settings.duration],['phase-mode',settings.phaseMode],
  ['phase-spread',settings.phaseSpread],['speed',settings.speed],['extrusion',settings.extrusion],['depth',settings.depth],
  ['bevel',settings.bevel],['radius',settings.radius],['segments',settings.segments],
  ['twist',settings.twist],['front',settings.front],['back',settings.back],['side',settings.side]]){
@@ -156,8 +157,7 @@ function writeControls(){
  }
  for(const input of profileControls)input.value=settings[input.dataset.profile];
  $('texture-scale-value').textContent=Number(settings.scale).toFixed(1);
- $('speed-value').textContent=Number(settings.speed).toFixed(1)+'×';
- updateParameters();syncTimeline();
+ updateParameters();syncPlayback();
 }
 function updateParameters(){
  const mode=$('extrusion').value;
@@ -313,31 +313,37 @@ for(const id of ['extrusion','depth','bevel','radius','segments','twist',...prof
   readControls();updateParameters();clearCache();renderSelected();
  });
 }
-for(const id of ['base-color','palette','texture-style','texture-scale','animation','speed','duration','loop','phase-mode','phase-spread','front','back','side']){
+for(const id of ['base-color','palette','texture-style','speed','duration','phase-mode','phase-spread','front','back','side']){
  $(id).addEventListener('input',()=>{
    readControls();$('texture-scale-value').textContent=Number(settings.scale).toFixed(1);
-   $('speed-value').textContent=Number(settings.speed).toFixed(1)+'×';
-   settings={...settings,...temporalSettings(settings)};
    clock=Math.min(clock,settings.duration);
-   if(settings.animation==='None')playing=false;
-   syncTimeline();updateUniforms();
+   if(id==='speed')previous=performance.now();
+   syncPlayback();updateUniforms();
  });
 }
+const timeline=$('timeline');
+let scrubbing;
 function syncTimeline(){
- $('timeline').max=String(settings.duration);$('timeline').value=String(clock);
+ timeline.max=String(settings.duration);timeline.value=String(clock);
  $('time-value').textContent=clock.toFixed(2)+' / '+Number(settings.duration).toFixed(2)+' s';
- $('pause').textContent=playing?'Pause':'Play';$('pause').disabled=settings.animation==='None';
 }
-$('pause').onclick=()=>{
- if(settings.animation==='None')return;
- if(!settings.loop&&clock>=settings.duration)clock=0;
- previous=performance.now();playing=!playing;syncTimeline();
+function syncPlayback(){
+ $('speed-value').textContent=settings.speed+'×';
+ syncTimeline();
+}
+timeline.onpointerdown=event=>{scrubbing=event.pointerId;};
+for(const type of ['pointerup','pointercancel']){
+ window.addEventListener(type,event=>{
+  if(scrubbing===event.pointerId){scrubbing=undefined;previous=performance.now();}
+ });
+}
+timeline.oninput=()=>{
+ clock=Number(timeline.value);previous=performance.now();updateUniforms();syncTimeline();
 };
-$('timeline').oninput=()=>{
- playing=false;clock=Number($('timeline').value);updateUniforms();syncTimeline();
-};
-$('reset-time').onclick=()=>{clock=0;previous=performance.now();updateUniforms();syncTimeline();};
-document.addEventListener('visibilitychange',()=>{previous=performance.now();});
+document.addEventListener('visibilitychange',()=>{
+ previous=performance.now();
+ if(document.hidden)scrubbing=undefined;
+});
 const preview=$('preview'),fullscreenButton=$('preview-fullscreen');
 let expandedPreview=false;
 function syncFullscreen(){
@@ -369,9 +375,8 @@ document.addEventListener('keydown',event=>{
 });
 function frame(now){
  const dt=document.hidden?0:Math.max(0,(now-previous)/1000);previous=now;
- if(playing&&settings.animation!=='None'){
+ if(settings.speed>0&&scrubbing===undefined){
   clock=advanceTime(clock,dt,settings);
-  if(!settings.loop&&clock>=settings.duration)playing=false;
   syncTimeline();updateUniforms();
  }
  const width=Math.max(2,Math.floor(canvas.clientWidth)),height=Math.max(2,Math.floor(canvas.clientHeight));
@@ -441,11 +446,13 @@ $('material-file').onchange=async e=>{
   if(!isCurrent())return;
   const converted=convertShader(material.source);checkShader(converted.code);
   const params=material.settings;
-  for(const key of ['baseColor','palette','style','scale','animation','speed','duration','loop','phaseMode','phaseSpread','front','back','side']){
+  for(const key of ['baseColor','palette','style','scale','duration','phaseMode','phaseSpread','front','back','side']){
    if(typeof params[key]===typeof settings[key])settings[key]=params[key];
   }
   $('seamless').checked=params.seamless===true;
-  settings={...settings,...temporalSettings(settings)};clock=0;playing=false;
+  const hasPlayback=typeof params.speed==='number'||typeof params.animation==='string';
+  const playback=hasPlayback?restoreTemporalSettings({...settings,speed:params.speed,animation:params.animation}):temporalSettings(settings);
+  settings={...settings,...playback};clock=0;previous=performance.now();
   const old=activeSource;
   writeControls();source.value=converted.code;compile();rememberShader(old);updateUniforms();showStep(3);scheduleSave();
   status.textContent=(material.format||converted.format)+' material imported.';
@@ -502,7 +509,7 @@ async function restoreDraft(){
    oldDraft=Boolean(record);
   }
   if(record){
-   settings={...DEFAULT_SETTINGS,...record.settings,...temporalSettings(record.settings)};
+   settings={...DEFAULT_SETTINGS,...record.settings,...restoreTemporalSettings(record.settings)};
    glyphs=record.glyphs||characters();
    selected=record.selected||'A';
    shaderHistory.push(...(record.history||[]));

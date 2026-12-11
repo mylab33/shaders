@@ -6,7 +6,7 @@ import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {DEFAULT_SETTINGS,NEUTRAL_MATERIAL,characters,glyphId} from './format.js?v=profiles1';
 import {FONT_OPTIONS,loadFont,parseFont,buildGeometry} from './geometry.js?v=profiles1';
 import {exportPackage,importMaterialArchive} from './package.js?v=profiles1';
-import {initAI} from './ai.js?v=photo2';
+import {initAI} from './ai.js?v=draft1';
 import {initPhotoEditor,isPhotoFile} from './photo-editor.js?v=photo2';
 import {outlineFont} from './photo-glyphs.js?v=photo2';
 
@@ -431,8 +431,8 @@ let materialImportRequest=0;
 $('material-file').onchange=async e=>{
  const file=e.target.files[0];if(!file)return;
  e.target.value='';
- const request=++materialImportRequest,session=sessionId;
- const isCurrent=()=>request===materialImportRequest&&session===sessionId&&!restoring;
+ const request=++materialImportRequest;
+ const isCurrent=()=>request===materialImportRequest;
  const status=$('import-status');status.textContent='Reading '+file.name+'…';
  try{
   const isSource=/\.(glsl|frag|fs|txt)$/i.test(file.name);
@@ -466,47 +466,83 @@ $('texture-options').hidden=false;$('texture-editor').hidden=false;
 $('export-heading').textContent='Export Full';
 $('export-description').textContent='Complete ZIP: all glyph GLBs, shared GLSL material, parameters, source font and manifest.';
 const dbPromise=new Promise((resolve,reject)=>{const r=indexedDB.open('shaderlab-sessions',1);r.onupgradeneeded=()=>r.result.createObjectStore('sessions',{keyPath:'id'});r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
-let sessionId=crypto.randomUUID(),restoring=false,saving=false,saveAgain=false,saveTimer;
-const sessionFields=['custom-chars','texture-shape','seamless','ai-prompt','refine-prompt','lighting','ambient','ai-effort','photo-direction'];
+const draftId='working-draft';
+let restoring=true,saving=false,saveAgain=false,saveTimer;
+const draftFields=['custom-chars','texture-shape','seamless','ai-prompt','refine-prompt','lighting','ambient','ai-effort','photo-direction'];
 function dbOp(mode,fn){return dbPromise.then(db=>new Promise((resolve,reject)=>{const tx=db.transaction('sessions',mode),r=fn(tx.objectStore('sessions'));tx.oncomplete=()=>resolve(r.result);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error); }));}
-async function refreshSessions(){
- const rows=await dbOp('readonly',s=>s.getAll());rows.sort((a,b)=>b.updated-a.updated);
- const list=$('sessions');list.replaceChildren(new Option('Saved sessions',''));
- for(const r of rows)list.add(new Option(r.name+' · '+new Date(r.updated).toLocaleString(),r.id));
- list.value=sessionId;
-}
 function snapshot(){
- readControls();return {id:sessionId,name:$('session-name').value.trim()||'Untitled session',updated:Date.now(),settings:{...settings},source:activeSource,history:[...shaderHistory],glyphs:[...glyphs],selected,step,photoDraft,photoActive:Boolean(photoOutlines),font:fontData&&!photoOutlines?{bytes:fontData.bytes,name:fontData.name}:null,fields:Object.fromEntries(sessionFields.map(id=>[id,$(id).type==='checkbox'?$(id).checked:$(id).value]))};
+ readControls();
+ return {id:draftId,updated:Date.now(),settings:{...settings},source:activeSource,history:[...shaderHistory],
+  glyphs:[...glyphs],selected,step,photoDraft,photoActive:Boolean(photoOutlines),
+  font:fontData&&!photoOutlines?{bytes:fontData.bytes,name:fontData.name}:null,
+  fields:Object.fromEntries(draftFields.map(id=>[id,$(id).type==='checkbox'?$(id).checked:$(id).value]))};
 }
-async function saveSession(){
- if(restoring)return;if(saving){saveAgain=true;return;}
- saving=true;try{await dbOp('readwrite',s=>s.put(snapshot()));await refreshSessions();}catch(e){announce('Local save failed: '+e.message,true);}finally{saving=false;if(saveAgain){saveAgain=false;saveSession();}}
+async function saveDraft(){
+ if(restoring)return;
+ if(saving){saveAgain=true;return;}
+ saving=true;
+ try{await dbOp('readwrite',store=>store.put(snapshot()));}
+ catch(e){announce('Local save failed: '+e.message,true);}
+ finally{saving=false;if(saveAgain){saveAgain=false;saveDraft();}}
 }
-function scheduleSave(){if(restoring)return;clearTimeout(saveTimer);saveTimer=setTimeout(saveSession,350);}
-async function waitSave(){clearTimeout(saveTimer);while(saving)await new Promise(r=>setTimeout(r,30));await saveSession();while(saving)await new Promise(r=>setTimeout(r,30));}
-async function switchSession(id){
- if(restoring||document.querySelector('[aria-busy=true]')||$('export-all').disabled)return;
- await waitSave();restoring=true;
+function scheduleSave(){
+ if(restoring)return;
+ clearTimeout(saveTimer);
+ saveTimer=setTimeout(()=>{saveTimer=undefined;saveDraft();},350);
+}
+async function restoreDraft(){
+ const workspace=document.querySelector('main');
+ workspace.inert=true;
+ let oldDraft=false,warning='';
  try{
- const record=id?await dbOp('readonly',s=>s.get(id)):null;if(id&&!record)throw Error('Session not found');
- ++fontRequest;sessionId=record?.id||crypto.randomUUID();$('session-name').value=record?.name||'Session '+new Date().toLocaleString();
- settings={...DEFAULT_SETTINGS,...record?.settings,...temporalSettings(record?.settings)};glyphs=record?.glyphs||characters();selected=record?.selected||'A';
- shaderHistory.splice(0,shaderHistory.length,...(record?.history||[]));undo.disabled=!shaderHistory.length;
- const defaults={'custom-chars':'','texture-shape':'Plane',seamless:false,'ai-prompt':'','refine-prompt':'',lighting:true,ambient:'1.15','ai-effort':'medium','photo-direction':''};
- for(const key of sessionFields){const el=$(key),value=record?.fields?.[key]??defaults[key];if(el.type==='checkbox')el.checked=value;else el.value=value;}
- ++materialImportRequest;$('import-status').textContent='';
- $('reference-clear').click();fontData=null;photoOutlines=null;photoDraft=record?.photoDraft||null;clearCache();writeControls();
- photoEditor.resetWorkspace();photoEditor.restore(photoDraft,record?.photoActive);updateFontControls();
- if(record?.photoActive&&photoDraft)setPhotoFont(photoDraft);
- else if(record?.font){fontData=parseFont(record.font.bytes,record.font.name);fontSelector.value='__import__';await installGridFont(fontData);}
- else{fontSelector.value=FONT_OPTIONS[0][1];await chooseFont(fontSelector.value);}
- source.value=record?.source||NEUTRAL_MATERIAL;compile();clock=0;playing=false;syncTimeline();updateUniforms();
- renderGrid();showStep(record?.step??1);if(creationMode==='texture')renderTexture();else renderSelected();
- }catch(e){announce('Session load failed: '+e.message,true);}finally{restoring=false;await saveSession();}
+  let record=await dbOp('readonly',store=>store.get(draftId));
+  if(!record){
+   const previous=await dbOp('readonly',store=>store.getAll());
+   record=previous.reduce((latest,item)=>!latest||item.updated>latest.updated?item:latest,null);
+   oldDraft=Boolean(record);
+  }
+  if(record){
+   settings={...DEFAULT_SETTINGS,...record.settings,...temporalSettings(record.settings)};
+   glyphs=record.glyphs||characters();
+   selected=record.selected||'A';
+   shaderHistory.push(...(record.history||[]));
+   undo.disabled=!shaderHistory.length;
+   for(const id of draftFields){
+    const element=$(id),value=record.fields?.[id];
+    if(value===undefined)continue;
+    if(element.type==='checkbox')element.checked=value;else element.value=value;
+   }
+   photoDraft=record.photoDraft||null;
+   photoEditor.restore(photoDraft,record.photoActive);
+   writeControls();
+   updateFontControls();
+   if(record.photoActive&&photoDraft)setPhotoFont(photoDraft);
+   else if(record.font){
+    fontData=parseFont(record.font.bytes,record.font.name);
+    fontSelector.value=FONT_OPTIONS.find(([label])=>label===fontData.name)?.[1]||'__import__';
+    installGridFont(fontData);
+   }
+   source.value=record.source||NEUTRAL_MATERIAL;
+   compile();
+   renderGrid();
+   showStep(record.step??1);
+   if(creationMode==='texture')renderTexture();else if(fontData)renderSelected();
+  }
+ }catch(error){
+  warning=error.message;
+  oldDraft=false;
+ }finally{
+  restoring=false;
+  workspace.inert=false;
+ }
+ if(!fontData)await chooseFont(FONT_OPTIONS[0][1]);
+ if(oldDraft)await saveDraft();
+ if(warning)announce('Local draft could not be restored: '+warning,true);
 }
-$('sessions').onchange=e=>{const id=e.target.value;if(id&&id!==sessionId)switchSession(id);};
-$('new-session').onclick=()=>switchSession(null);
-$('delete-session').onclick=async()=>{if(restoring||document.querySelector('[aria-busy=true]')||$('export-all').disabled)return;if(!confirm('Delete this local session?'))return;clearTimeout(saveTimer);while(saving)await new Promise(r=>setTimeout(r,30));await dbOp('readwrite',s=>s.delete(sessionId));sessionId=crypto.randomUUID();await switchSession(null);};
 document.addEventListener('input',e=>{if(e.target.id!=='key-password')scheduleSave();});
-document.addEventListener('change',scheduleSave);document.addEventListener('click',e=>{if(e.target.closest('[data-step],#prev-step,#next-step,#glyph-grid,#undo-refine'))scheduleSave();});
-writeControls();renderGrid();$('session-name').value='Session '+new Date().toLocaleString();showStep(1);chooseFont(FONT_OPTIONS[0][1]).then(saveSession);refreshSessions().catch(e=>announce('Local storage unavailable: '+e.message,true));
+document.addEventListener('change',e=>{if(!e.target.closest('#key-dialog'))scheduleSave();});
+document.addEventListener('click',e=>{if(e.target.closest('[data-step],#prev-step,#next-step,#glyph-grid,#undo-refine'))scheduleSave();});
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden&&saveTimer){clearTimeout(saveTimer);saveTimer=undefined;saveDraft();}
+});
+writeControls();renderGrid();showStep(1);restoreDraft();

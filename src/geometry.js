@@ -1,6 +1,8 @@
 
 import * as THREE from 'three';
 import opentype from 'opentype.js';
+import {DEFAULT_SETTINGS} from './format.js?v=profiles1';
+import {buildProfileGeometry,PROFILE_MODES} from './extrusions.js?v=profiles1';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 export const DEFAULT_FONT_URL='https://cdn.jsdelivr.net/npm/@fontsource/roboto@5.2.8/files/roboto-latin-400-normal.woff';
@@ -69,16 +71,21 @@ export function glyphShapes(font,char) {
   }
   return {shapes,contours:entries.map(e=>e.path)};
 }
-function assignMaterials(raw, mode) {
+function assignMaterials(raw, mode, profiled) {
   const pos=raw.getAttribute('position'),uv=raw.getAttribute('uv'),normal=raw.getAttribute('normal');
   if(!pos||!normal||!uv)return raw;
   const buckets=[[],[],[]];
+  let groupIndex=0;
   for(let i=0;i<pos.count;i+=3){
     let z=0;for(let j=0;j<3;j++)z+=normal.getZ(i+j);
-    const group=mode==='Flat'?0:z>2.7?0:z< -2.7?1:2;
+    let material=mode==='Flat'?0:z>2.7?0:z< -2.7?1:2;
+    if(profiled){
+      while(i>=raw.groups[groupIndex].start+raw.groups[groupIndex].count)groupIndex++;
+      material=raw.groups[groupIndex].materialIndex===0?(z>=0?0:1):2;
+    }
     for(let j=0;j<3;j++) {
       const index=i+j;
-      buckets[group].push([pos.getX(index),pos.getY(index),pos.getZ(index),
+      buckets[material].push([pos.getX(index),pos.getY(index),pos.getZ(index),
         normal.getX(index),normal.getY(index),normal.getZ(index),uv.getX(index),uv.getY(index)]);
     }
   }
@@ -100,7 +107,7 @@ function assignMaterials(raw, mode) {
 export function buildGeometry(font,char,settings) {
   const {shapes,contours}=glyphShapes(font,char);
   if(!shapes.length)throw Error('No outline for '+char);
-  const mode=settings.extrusion;
+  const mode=settings.extrusion,profiled=PROFILE_MODES.includes(mode);
   const depth=Math.max(.001,Number(settings.depth)||.24),radius=Math.max(.002,Number(settings.radius)||.06);
   const segments=Math.max(2,Math.min(32,Math.round(Number(settings.segments)||8)));
   let g;
@@ -119,6 +126,8 @@ export function buildGeometry(font,char,settings) {
     if(!tubes.length)throw Error('Empty contour');
     g=mergeGeometries(tubes,false);
     tubes.forEach(t=>t.dispose());
+  }else if(profiled){
+    g=buildProfileGeometry(shapes,{...DEFAULT_SETTINGS,...settings},depth,Math.max(4,segments));
   }else{
     const bevel=mode==='Bevel'||mode==='Inflated';
     const bevelSize=mode==='Inflated'?Math.min(radius,depth*.45):Math.min(Number(settings.bevel)||.04,depth*.4);
@@ -146,5 +155,5 @@ export function buildGeometry(font,char,settings) {
     g.computeBoundingSphere();return g;
   }
   if(g.index)g=g.toNonIndexed();
-  const assigned=assignMaterials(g,mode);assigned.computeBoundingSphere();return assigned;
+  const assigned=assignMaterials(g,mode,profiled);assigned.computeBoundingSphere();return assigned;
 }

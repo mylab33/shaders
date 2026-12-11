@@ -3,9 +3,9 @@ import {convertShader} from './import-shader.js';
 
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
-import {DEFAULT_SETTINGS,NEUTRAL_MATERIAL,characters,glyphId} from './format.js';
-import {FONT_OPTIONS,loadFont,parseFont,buildGeometry} from './geometry.js?v=glyph1';
-import {exportPackage,importMaterialArchive} from './package.js?v=archive1';
+import {DEFAULT_SETTINGS,NEUTRAL_MATERIAL,characters,glyphId} from './format.js?v=profiles1';
+import {FONT_OPTIONS,loadFont,parseFont,buildGeometry} from './geometry.js?v=profiles1';
+import {exportPackage,importMaterialArchive} from './package.js?v=profiles1';
 import {initAI} from './ai.js?v=photo2';
 import {initPhotoEditor,isPhotoFile} from './photo-editor.js?v=photo2';
 import {outlineFont} from './photo-glyphs.js?v=photo2';
@@ -127,7 +127,11 @@ for(const editor of [source,sourceRefine])editor.addEventListener('keydown',e=>{
 });
 compile();
 
+const profileControls=[...document.querySelectorAll('[data-profile]')];
 function readControls(){
+ for(const input of profileControls){
+  if(Number.isFinite(input.valueAsNumber))settings[input.dataset.profile]=input.valueAsNumber;
+ }
  settings={
   ...settings,baseColor:$('base-color').value,extras:$('extra-accents').checked,punctuation:$('extra-punctuation').checked,
   weight:$('font-weight').value,italic:$('font-italic').checked,
@@ -150,12 +154,14 @@ function writeControls(){
  ['twist',settings.twist],['front',settings.front],['back',settings.back],['side',settings.side]]){
   const element=$(id);if(element.type==='checkbox')element.checked=Boolean(value);else element.value=value;
  }
+ for(const input of profileControls)input.value=settings[input.dataset.profile];
  $('texture-scale-value').textContent=Number(settings.scale).toFixed(1);
  $('speed-value').textContent=Number(settings.speed).toFixed(1)+'×';
  updateParameters();syncTimeline();
 }
 function updateParameters(){
  const mode=$('extrusion').value;
+ for(const label of document.querySelectorAll('[data-modes]'))label.hidden=label.dataset.modes!==mode;
  for(const label of document.querySelectorAll('[data-for]')){
    const key=label.dataset.for;
    label.hidden=(key==='depth'&&mode==='Flat')||(key==='bevel'&&mode!=='Bevel')||
@@ -302,7 +308,7 @@ $('font-weight').onchange=()=>{
 };
 $('font-italic').onchange=()=>{$('font-weight').onchange();};
 for(const id of ['extra-accents','extra-punctuation','custom-chars'])$(id).addEventListener('change',rebuildAlphabet);
-for(const id of ['extrusion','depth','bevel','radius','segments','twist']){
+for(const id of ['extrusion','depth','bevel','radius','segments','twist',...profileControls.map(input=>input.id)]){
  $(id).addEventListener('change',()=>{
   readControls();updateParameters();clearCache();renderSelected();
  });
@@ -387,7 +393,6 @@ const photoEditor=initPhotoEditor({targets:()=>glyphs,selected:()=>selected,onCh
  useMaterialReference:url=>{ai.useReference(url,'Lettering photo · sent during material generation.');showStep(1);scheduleSave();}});
 async function doExport(){
  const button=$('export-all'),progress=$('export-status');button.disabled=true;
- const temporary=[];
  try{
  if(!fontData)throw Error('Load a font first');
  if(photoEditor.isGenerating())throw Error('Wait for glyph generation to finish.');
@@ -399,13 +404,10 @@ async function doExport(){
  if(source.value!==activeSource||errors.textContent)throw Error('Fix GLSL before exporting.');
  readControls();const snapshot={...settings,seamless:$('seamless').checked};
  const exportFont=fontData;
- const exportGeometry=photoOutlines?character=>{
-  const geometry=buildGeometry(exportFont.font,character,snapshot);
-  temporary.push(geometry);return geometry;
- }:geometryFor;
- await exportPackage({glyphs:[...glyphs],geometryFor:exportGeometry,settings:snapshot,fontData:exportFont,source:activeSource,full:true,onProgress:(done,total)=>{button.textContent='Exporting… '+done+'/'+total;}});
+ const exportGeometry=character=>buildGeometry(exportFont.font,character,snapshot);
+ await exportPackage({glyphs:[...glyphs],geometryFor:exportGeometry,disposeGeometry:true,settings:snapshot,fontData:exportFont,source:activeSource,full:true,onProgress:(done,total)=>{button.textContent='Exporting… '+done+'/'+total;}});
  progress.textContent='Full package exported · '+total+' glyphs.';
- }catch(e){progress.textContent='Export error: '+e.message;}finally{temporary.forEach(geometry=>geometry.dispose());button.disabled=false;button.textContent='Export Full (ZIP)';}
+ }catch(e){progress.textContent='Export error: '+e.message;}finally{button.disabled=false;button.textContent='Export Full (ZIP)';}
 }
 $('export-all').onclick=doExport;
 let deferredInstall=null;

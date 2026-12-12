@@ -99,3 +99,32 @@ body.preview-expanded{overflow:hidden}
 .scene-shape-fields,#scene-key-transform{display:grid;gap:8px}
 .scene-hint{margin:0;font-size:12px;color:#b2c0d3}
 .scene-track .scene-key-marker{z-index:1;top:2px;width:20px;min-width:20px;padding:0;transform:translateX(-50%);text-align:center;background:#f2dec4;color:#172337;border:0}
+
+/* Scenes: one compact object-editing step at a time. */
+.scene-workspace-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.scene-workspace-heading h2{margin:0;font-size:18px}
+.scene-primary{background:#aaf3d7;color:#10251f;border-color:#aaf3d7;font-weight:750}
+.scene-primary:hover{background:#c7f9e7}
+#scene-object{display:grid;gap:12px;min-width:0}
+#scene-steps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+#scene-steps button{min-width:0;display:grid;justify-items:center;gap:5px;padding:8px 2px;font-size:11px;line-height:1.15;border-radius:7px}
+#scene-steps button span{display:grid;place-items:center;width:23px;height:23px;border-radius:50%;background:#26364b;font-size:12px;font-weight:700}
+#scene-steps button[aria-current=step]{border-color:#9ce7e1;background:#29464f;color:#c4fff1}
+#scene-steps button[aria-current=step] span{background:#aaf3d7;color:#10251f}
+.scene-step-panel{display:grid;gap:10px;padding:13px;border:1px solid #34445a;border-radius:9px;background:#101827;min-width:0}
+.scene-step-panel h2{margin:0;font-size:16px}
+.scene-step-footer{display:flex;gap:8px;justify-content:space-between;align-items:center}
+.scene-step-footer button{min-height:42px}
+.scene-step-footer .scene-primary{flex:1}
+.scene-import-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.scene-import-actions button{min-height:44px;font-size:12px;padding:8px 5px}
+.scene-secondary>summary{font-size:13px;color:#b2c0d3}
+.scene-secondary[open]>form,.scene-secondary[open]>.scene-files{margin-top:12px}
+.scene-secondary>button{display:block;width:100%}
+.scene-prompt-edit{display:grid;gap:8px;margin-top:8px}
+.scene-danger{color:#ffa5af}
+#scene-motion-panel .scene-section{padding:12px;background:#101827}
+#scene-key-list button{text-align:left}
+#scene-timeline{padding:9px 0}
+#scene-timeline h2{margin:0 0 8px;color:#b2c0d3;font-size:13px}
+@media(max-width:380px){#scene-steps button{font-size:10px}.scene-step-panel{padding:10px}}

@@ -196,7 +196,7 @@ export function createScenePreview({canvas, checkShader, makeMaterial, onSelect,
           : new THREE.BoxGeometry(w, h, d);
         entry.shape = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({color:object.color, wireframe:true, transparent:true, opacity:.3, depthWrite:false}));
         local.add(entry.shape);
-        if (object.text.trim()) {
+        if (object.asset && object.text.trim()) {
           entry.text = new THREE.Group();
           local.add(entry.text);
           entry.animate = await buildText(entry.text, object, file);

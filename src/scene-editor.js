@@ -1,5 +1,5 @@
-import {createScenePreview} from './scene-preview.js?v=scene-global-audio1';
-import {checkAssets, exportScene, newObject, newScene, openScene, validateScene, shapeDimensions, pruneUnusedAssets} from './scene-project.js?v=scene-global-audio1';
+import {createScenePreview} from './scene-preview.js?v=scene-autosave1';
+import {checkAssets, exportScene, newObject, newScene, openScene, validateScene, shapeDimensions, pruneUnusedAssets} from './scene-project.js?v=scene-autosave1';
 
 import {sampleMotion, advanceSceneLoop} from './scene-motion.js?v=scene-loop1';
 
@@ -26,6 +26,11 @@ export function createSceneViewMode(apply, initiallyPassenger = false, onFullscr
       onFullscreenChange(value);
     }
   };
+}
+
+export function keyframePatch(object, key) {
+  return {keyframes:[...object.keyframes.filter(frame => frame.time !== key.time), key],
+    ...(key.time === 0 ? {position:key.position, rotation:key.rotation} : {})};
 }
 
 export function initSceneEditor({canvas, checkShader, makeMaterial, alphabetArchive, ai, restore, save}) {
@@ -62,14 +67,14 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, alphabetArch
     saveQueue.catch(error => report('Local scene save failed. ' + error.message, true));
   }
 
-  function commit(next, nextFiles = files) {
+  function commit(next, nextFiles = files, keyTime = time) {
     const used = pruneUnusedAssets(next, nextFiles);
     project = used.scene;
     files = used.files;
     suggestion = undefined;
     $('scene-proposal').hidden = true;
     saveDraft();
-    sync();
+    sync(keyTime);
   }
 
   function select(id, step = id === selected ? editingStep : 1) {
@@ -94,39 +99,16 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, alphabetArch
     for (const section of inspector.querySelectorAll('[data-scene-panel]'))
       section.hidden = Number(section.dataset.scenePanel) !== editingStep;
     $('scene-step-prev').disabled = editingStep === 1;
-    $('scene-apply-object').textContent = editingStep === 5 ? 'Save object' : 'Save & next';
+    $('scene-step-next').disabled = editingStep === 5;
   }
   for (const button of inspector.querySelectorAll('[data-scene-step]'))
     button.onclick = () => setStep(Number(button.dataset.sceneStep));
   $('scene-step-prev').onclick = () => setStep(editingStep - 1);
+  $('scene-step-next').onclick = () => setStep(editingStep + 1);
   $('scene-objects').onchange = event => {
     if (busy || playing) event.target.value = selected ?? '';
     else select(event.target.value || undefined, 1);
   };
-
-  function validateObjectForm() {
-    const invalid = [...form.elements].find(field => field.willValidate && !field.validity.valid);
-    if (invalid) {
-      const section = invalid.closest('[data-scene-panel]');
-      if (section) setStep(Number(section.dataset.scenePanel));
-      const details = invalid.closest('details');
-      if (details) details.open = true;
-      invalid.reportValidity();
-      return false;
-    }
-    if (!objectInput('name').value.trim()) {
-      setStep(1);
-      objectInput('name').focus();
-      report('Enter an object name.', true);
-      return false;
-    }
-    if (currentObject()?.type === 'shape' && objectInput('text').value.trim() && !objectInput('asset').value) {
-      setStep(3);
-      report('Choose or import an alphabet for your text.', true);
-      return false;
-    }
-    return true;
-  }
 
   function addVector(parent, field, label) {
     const group = document.createElement('fieldset');
@@ -141,12 +123,35 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, alphabetArch
       input.type = 'number';
       input.step = 'any';
       input.required = true;
-      if (field === 'scale' || field === 'dimensions') input.min = '.001';
-      if (field === 'dimensions') input.max = '1000';
+      const signed = /position|rotation/i.test(field);
+      if (signed) {
+        const limit = /rotation/i.test(field) ? 360000 : 1000;
+        input.min = -limit;
+        input.max = limit;
+      } else {
+        input.min = '.001';
+        input.max = '1000';
+      }
       input.name = field + index;
       if (field.startsWith('key')) input.id = field + index;
       row.append(input);
-      group.append(row);
+      if (signed) {
+        const wrapper = document.createElement('div');
+        wrapper.className = 'scene-signed-field';
+        const sign = document.createElement('button');
+        sign.type = 'button';
+        sign.textContent = '±';
+        sign.title = 'Change sign';
+        sign.setAttribute('aria-label', 'Change sign of ' + label + ' ' + axis);
+        sign.onpointerdown = event => event.preventDefault();
+        sign.onclick = () => {
+          if (!Number.isFinite(input.valueAsNumber)) return;
+          input.value = input.value.startsWith('-') ? input.value.slice(1) : '-' + input.value;
+          input.dispatchEvent(new Event('change', {bubbles:true}));
+        };
+        wrapper.append(row, sign);
+        group.append(wrapper);
+      } else group.append(row);
     });
     parent.append(group);
   }
@@ -193,7 +198,7 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, alphabetArch
     return button;
   }
 
-  function sync() {
+  function sync(keyTime = time) {
     $('scene-title').value = project.title;
     $('scene-duration').value = project.duration;
     const range = $('scene-time');
@@ -275,7 +280,7 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, alphabetArch
         button.onclick = () => selectKey(object, key.time);
         return button;
       }));
-      loadKey(object, Math.min(project.duration, time));
+      loadKey(object, Math.min(project.duration, keyTime));
     }
     const global = project.globalSound;
     $('scene-global-sound-name').textContent = global ?
@@ -332,11 +337,14 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, alphabetArch
     if (currentObject()) loadKey(currentObject(), 0);
   }
 
-  async function run(action) {
+  async function run(action, allowStepNavigation = false) {
     if (busy) return;
     busy = true;
     pause();
-    panel.inert = true;
+    // On a field blur, keep Back/Next and the step tabs clickable while
+    // the preview rebuilds. Freeze editable fields to prevent lost edits.
+    const locked = allowStepNavigation ? [...form.querySelectorAll('[data-scene-panel]'),$('scene-motion-panel'),$('scene-settings'),$('scene-objects')] : [panel];
+    locked.forEach(element => { element.inert = true; });
     controls.inert = true;
     preview.setActive(false);
     report('');
@@ -344,7 +352,7 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, alphabetArch
     catch (error) { reportError(error); }
     finally {
       busy = false;
-      panel.inert = false;
+      locked.forEach(element => { element.inert = false; });
       controls.inert = false;
       if (viewMode.isFullscreen() && active) startPlayback(true);
       else preview.setActive(active && !playing);
@@ -399,7 +407,7 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, alphabetArch
     commit(next, nextFiles);
   }
 
-  async function changeObject(id, patch, nextFiles = files, assets = project.assets) {
+  async function changeObject(id, patch, nextFiles = files, assets = project.assets, keyTime = time) {
     const prior = project.objects.find(item => item.id === id);
     if (!prior) return;
     const changed = {...project, assets, objects:project.objects.map(item => item.id === id ? {...item, ...patch} : item)};
@@ -413,15 +421,14 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, alphabetArch
     } else {
       preview.update(updated);
     }
-    commit(next, cleaned.files);
+    commit(next, cleaned.files, keyTime);
   }
 
   async function attachSound(file) {
     const object = currentObject();
     if (!object) return;
     const asset = {id:crypto.randomUUID(), name:file.name.slice(0,180), type:'audio'};
-    const patch = {...readObjectPatch(object),
-      sound:{asset:asset.id, volume:1, loop:false}};
+    const patch = {sound:{asset:asset.id, volume:1, loop:false}};
     await changeObject(object.id, patch, new Map(files).set(asset.id,file), [...project.assets, asset]);
     report('Sound attached to ' + object.name + '.');
   }
@@ -435,7 +442,7 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, alphabetArch
       if (!object || object.type !== 'shape') return;
       checkAssets({assets:[asset]}, nextFiles);
       await preview.getAlphabet(file);
-      await changeObject(object.id, {...readObjectPatch(object), asset:asset.id}, nextFiles, assets);
+      await changeObject(object.id, {asset:asset.id}, nextFiles, assets);
     } else {
       await addObjects([newObject('model', {asset:asset.id, name:asset.name.slice(0,100)})], assets, nextFiles);
     }
@@ -459,7 +466,7 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, alphabetArch
   bindUpload('scene-sound-import', attachSound);
   $('scene-sound-remove').onclick = () => run(async () => {
     const object = currentObject();
-    if (object?.sound) await changeObject(object.id, {...readObjectPatch(object), sound:undefined});
+    if (object?.sound) await changeObject(object.id, {sound:undefined});
   });
   bindUpload('scene-model-import', file => importAsset('model', file));
   bindUpload('scene-global-sound-import', async file => {
@@ -498,71 +505,90 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, alphabetArch
     preview.select(undefined);
     commit(cleaned.scene, cleaned.files);
   });
-  function readObjectPatch(object) {
-    const patch = {name:objectInput('name').value.trim(), start:objectInput('start').valueAsNumber,
-      end:objectInput('end').value ? objectInput('end').valueAsNumber : null};
-    for (const name of ['position', 'scale', 'rotation'])
-      patch[name] = degrees.map((_, index) => objectInput(name + index).valueAsNumber);
-    if (object.type === 'shape') {
-      patch.color = objectInput('color').value;
-      patch.shape = objectInput('shape').value;
-      patch.dimensions = degrees.map((_, i) => objectInput('dimensions'+i).valueAsNumber);
-      patch.asset = objectInput('asset').value || undefined;
+  const currentObject = () => project.objects.find(item => item.id === selected);
+  const readVector = name => degrees.map((_, i) => objectInput(name + i).valueAsNumber);
+
+  function readChangedProperty(object, name) {
+    if (['name','shape','color','text','asset'].includes(name)) {
+      const value = objectInput(name).value;
+      if (name === 'shape') return {shape:value, dimensions:readVector('dimensions')};
+      if (name === 'asset') return {asset:value || undefined};
+      return {[name]:name === 'name' ? value.trim() : value.normalize('NFC')};
     }
-    if (object.asset && object.type !== 'shape') patch.asset = objectInput('asset').value;
-    if (object.type === 'shape') {
-      patch.text = objectInput('text').value.normalize('NFC');
-      patch.enter = objectInput('enter').valueAsNumber;
+    if (['start','end','enter'].includes(name))
+      return {[name]:name === 'end' && !objectInput(name).value ? null : objectInput(name).valueAsNumber};
+    for (const vector of ['position','rotation','scale','dimensions']) {
+      if (name.startsWith(vector)) return {[vector]:readVector(vector)};
     }
-    if (object.sound) patch.sound = {...object.sound, volume:objectInput('soundVolume').valueAsNumber,
-      loop:objectInput('soundLoop').checked};
-    patch.animation = {type:objectInput('animation').value, amplitude:objectInput('amplitude').valueAsNumber,
-      speed:objectInput('frequency').valueAsNumber, direction:objectInput('direction').value};
-    return patch;
+    if (['animation','amplitude','frequency','direction'].includes(name))
+      return {animation:{type:objectInput('animation').value, amplitude:objectInput('amplitude').valueAsNumber,
+        speed:objectInput('frequency').valueAsNumber, direction:objectInput('direction').value}};
+    if (object.sound && ['soundVolume','soundLoop'].includes(name))
+      return {sound:{...object.sound, volume:objectInput('soundVolume').valueAsNumber,
+        loop:objectInput('soundLoop').checked}};
   }
 
+  // Save a completed field edit without requiring navigation or a submit button.
+  // Geometry changes still use the guarded async path; lightweight edits commit synchronously.
+  function saveObjectProperty(field) {
+    const object = currentObject();
+    if (!object || busy || !field.name) return;
+    if (!field.checkValidity()) { field.reportValidity(); return; }
+    const patch = readChangedProperty(object, field.name);
+    if (!patch) return;
+    if (playing) pause();
+    const keyTime = $('scene-key-time').valueAsNumber;
+    const apply = async () => {
+      await changeObject(object.id, patch, files, project.assets, Number.isFinite(keyTime) ? keyTime : time);
+      report('Object saved.');
+    };
+    if (['shape','text','asset','dimensions'].some(name => Object.hasOwn(patch,name))) void run(apply, true);
+    else void apply().catch(reportError);
+  }
+  form.onchange = event => saveObjectProperty(event.target);
   form.onsubmit = event => {
     event.preventDefault();
-    const id = selected;
-    const object = currentObject();
-    if (!object || !validateObjectForm()) return;
-    const nextStep = editingStep < 5 ? editingStep + 1 : 5;
-    const patch = readObjectPatch(object);
-    void run(async () => {
-      await changeObject(id, patch);
-      setStep(nextStep);
-      report('Object saved.');
-    });
+    document.activeElement?.blur();
   };
 
-  const currentObject = () => project.objects.find(item => item.id === selected);
   $('scene-key-playhead').onclick = () => {
     if (currentObject()) loadKey(currentObject(), Math.min(project.duration, Math.round(time * 100) / 100));
   };
   $('scene-key-time').onchange = () => {
-    if (currentObject() && $('scene-key-time').checkValidity()) loadKey(currentObject(), $('scene-key-time').valueAsNumber);
+    if (currentObject() && $('scene-key-time').checkValidity() && Number.isFinite($('scene-key-time').valueAsNumber))
+      loadKey(currentObject(), $('scene-key-time').valueAsNumber);
   };
-  $('scene-key-save').onclick = () => {
+  function saveKeyframe() {
     const object = currentObject();
-    if (!object || !validateObjectForm()) return;
+    if (!object || busy) return;
+    if (playing) pause();
+    const fields = [$('scene-key-time'), ...degrees.flatMap((_,i) => [$('keyPosition'+i),$('keyRotation'+i)])];
+    if (fields.some(field => !field.checkValidity() || !Number.isFinite(field.valueAsNumber))) return;
     const seconds = $('scene-key-time').valueAsNumber;
     const key = {time:seconds, easing:$('scene-key-easing').value,
       position:degrees.map((_, i) => $('keyPosition'+i).valueAsNumber),
       rotation:degrees.map((_, i) => $('keyRotation'+i).valueAsNumber)};
-    const patch = {...readObjectPatch(object), keyframes:[...object.keyframes.filter(k => k.time !== seconds), key],
-      ...(seconds === 0 ? {position:key.position, rotation:key.rotation} : {})};
-    void run(async () => {
-      await changeObject(object.id, patch);
+    const patch = keyframePatch(object, key);
+    void changeObject(object.id, patch, files, project.assets, seconds).then(() => {
       time = seconds;
       syncTime();
-      loadKey(currentObject(), seconds);
       preview.setEditable(time === 0);
       report('Keyframe saved.');
-    });
+    }).catch(reportError);
+  }
+  $('scene-key-transform').onchange = saveKeyframe;
+  $('scene-motion').onkeydown = event => {
+    if (event.key === 'Enter' && event.target.tagName === 'INPUT') {
+      event.preventDefault();
+      event.target.blur();
+    }
   };
+  $('scene-key-easing').onchange = saveKeyframe;
+  $('scene-key-add').onclick = saveKeyframe;
   $('scene-key-remove').onclick = () => run(async () => {
     const object = currentObject();
-    if (object) await changeObject(object.id, {keyframes:object.keyframes.filter(k => k.time !== $('scene-key-time').valueAsNumber)});
+    const seconds = $('scene-key-time').valueAsNumber;
+    if (object && Number.isFinite(seconds)) await changeObject(object.id, {keyframes:object.keyframes.filter(k => k.time !== seconds)}, files, project.assets, seconds);
   });
 
   function readSceneSettings() {
@@ -585,9 +611,14 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, alphabetArch
     commit(next, cleaned.files);
   }
 
-  $('scene-settings').onsubmit = event => {
+  const settingsForm = $('scene-settings');
+  settingsForm.onchange = event => {
+    if (busy || event.target.type === 'file' || !settingsForm.checkValidity()) return;
+    void applySceneSettings(readSceneSettings()).then(() => report('Scene settings saved.')).catch(reportError);
+  };
+  settingsForm.onsubmit = event => {
     event.preventDefault();
-    void run(() => applySceneSettings(readSceneSettings()));
+    document.activeElement?.blur();
   };
 
   $('scene-transform').onchange = event => preview.setMode(event.target.value);

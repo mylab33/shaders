@@ -6,6 +6,23 @@ import {sampleMotion, advanceSceneLoop} from './scene-motion.js?v=scene-loop1';
 const $ = id => document.getElementById(id);
 const degrees = ['X', 'Y', 'Z'];
 
+// Fullscreen forces passenger mode without changing the user's checkbox choice.
+export function createSceneViewMode(apply, initiallyPassenger = false) {
+  let manual = initiallyPassenger, fullscreen = false;
+  if (manual) apply(true);
+  const isPassenger = () => manual || fullscreen;
+  function change(update) {
+    const previous = isPassenger();
+    update();
+    if (isPassenger() !== previous) apply(isPassenger());
+  }
+  return {
+    isPassenger,
+    setManual(value) { change(() => {manual = value;}); },
+    setFullscreen(value) { change(() => {fullscreen = value;}); }
+  };
+}
+
 export function initSceneEditor({canvas, checkShader, makeMaterial, alphabetArchive, ai, restore, save}) {
   let project = newScene(), files = new Map(), selected, time = 0, playing = false;
   let active = false, busy = false, restored = false, suggestion, saveQueue = Promise.resolve();
@@ -23,6 +40,8 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, alphabetArch
       changeObject(id, patch).catch(reportError);
     }
   });
+
+  const viewMode = createSceneViewMode(value => preview.setPassenger(value, project.viewer), passenger.checked);
 
   function report(message, error = false) {
     $('scene-status').textContent = message;
@@ -320,7 +339,7 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, alphabetArch
     preview.select(undefined);
     time = 0;
     preview.setEditable(true);
-    if (passenger.checked) preview.setPassenger(true, next.viewer);
+    if (viewMode.isPassenger()) preview.setPassenger(true, next.viewer);
     if (persist) commit(next, nextFiles);
     else { project = next; files = nextFiles; sync(); }
   }
@@ -518,13 +537,13 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, alphabetArch
       const next = validateScene({...project, title:$('scene-title').value.trim(), duration:$('scene-duration').valueAsNumber,
         viewer:degrees.map((_, index) => $('scene-view-' + index).valueAsNumber)});
       time = Math.min(time, next.duration);
-      if (passenger.checked) preview.setPassenger(true, next.viewer);
+      if (viewMode.isPassenger()) preview.setPassenger(true, next.viewer);
       commit(next);
     });
   };
 
   $('scene-transform').onchange = event => preview.setMode(event.target.value);
-  passenger.onchange = () => preview.setPassenger(passenger.checked, project.viewer);
+  passenger.onchange = () => viewMode.setManual(passenger.checked);
   $('scene-play').onclick = async () => {
     if (playing) { pause(); preview.setActive(active); return; }
     if (!active || busy) return;
@@ -581,6 +600,7 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, alphabetArch
   sync();
   return {
     scene:preview.scene, camera:preview.camera,
+    setFullscreen(value) { viewMode.setFullscreen(value); },
     setActive(value) {
       active = value;
       preview.setActive(value && !busy);
@@ -600,7 +620,7 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, alphabetArch
         time = next.time;
         syncTime();
       }
-      preview.frame(time, playing, playing || passenger.checked || time > 0, true);
+      preview.frame(time, playing, playing || viewMode.isPassenger() || time > 0, true);
     }
   };
 }

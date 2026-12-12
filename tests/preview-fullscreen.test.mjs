@@ -4,7 +4,7 @@ import {createFullscreenController,canvasPointer} from '../src/preview-fullscree
 
 function fixture({mobile=true,native=true,allowLock=true}={}) {
   const classes = new Set(), events = new Map(), outside = [{inert:false},{inert:false}];
-  const calls = [];
+  const calls = [], transitions = [];
   const doc = {
     fullscreenEnabled:native, fullscreenElement:null,
     querySelectorAll:()=>outside, body:{classList:{
@@ -17,8 +17,8 @@ function fixture({mobile=true,native=true,allowLock=true}={}) {
   const canvas = {ownerDocument:doc,focus(){},clientWidth:800,clientHeight:400,
     getBoundingClientRect(){return {top:0,left:0,right:400,width:400,height:800}}};
   const orientation = {async lock(mode){calls.push(mode);if(!allowLock)throw Error('denied')},unlock(){calls.push('unlock')}};
-  const controller = createFullscreenController({canvas,container,document:doc,orientation,mobile});
-  return {controller,doc,classes,calls,outside,canvas};
+  const controller = createFullscreenController({canvas,container,document:doc,orientation,mobile,onChange:value=>transitions.push(value)});
+  return {controller,doc,classes,calls,outside,canvas,transitions};
 }
 
 test('mobile native fullscreen locks landscape and restores the previous orientation policy on exit',async()=>{
@@ -59,4 +59,15 @@ test('desktop fullscreen never requests a screen orientation change',async()=>{
   assert.equal(f.classes.has('preview-landscape'),false);
   assert.deepEqual(canvasPointer(f.canvas,{clientX:350,clientY:100}),{x:350,y:100});
   await f.controller.toggle();
+});
+
+test('fullscreen changes emit once per entry and exit for both native and fallback modes',async()=>{
+  for (const native of [true,false]) {
+    const f=fixture({native});
+    await f.controller.toggle();
+    assert.equal(f.controller.isActive(),true);
+    await f.controller.toggle();
+    assert.equal(f.controller.isActive(),false);
+    assert.deepEqual(f.transitions,[true,false]);
+  }
 });

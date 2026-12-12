@@ -1,7 +1,7 @@
 // The native fullscreen element is the preview container so its canvas can
 // still be rotated as a fallback when the orientation lock is denied.
-export function createFullscreenController({canvas, container, document:doc, orientation, mobile}) {
-  let expanded = false, pending = false, locked = false;
+export function createFullscreenController({canvas, container, document:doc, orientation, mobile, onChange=()=>{}}) {
+  let expanded = false, pending = false, locked = false, shown = false;
   const outside = [...doc.querySelectorAll('header,.editor')];
   const native = () => doc.fullscreenElement === container;
 
@@ -16,6 +16,11 @@ export function createFullscreenController({canvas, container, document:doc, ori
     doc.body.classList.toggle('preview-landscape', mobile && (expanded || native()));
     for (const element of outside) element.inert = expanded;
     if (!native()) unlock();
+    const active = expanded || native();
+    if (active !== shown) {
+      shown = active;
+      onChange(active);
+    }
   }
 
   function closeExpanded() {
@@ -47,6 +52,11 @@ export function createFullscreenController({canvas, container, document:doc, ori
               await orientation.lock('landscape');
               locked = true;
               if (!native()) unlock();
+    const active = expanded || native();
+    if (active !== shown) {
+      shown = active;
+      onChange(active);
+    }
             } catch {}
           }
           return;
@@ -58,7 +68,7 @@ export function createFullscreenController({canvas, container, document:doc, ori
     } finally { pending = false; }
   }
 
-  return {toggle, closeExpanded};
+  return {toggle, closeExpanded, isActive:()=>expanded || native()};
 }
 
 // Pointer coordinates in the logical canvas (before the optional 90° rotation).

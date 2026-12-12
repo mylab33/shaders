@@ -28,6 +28,28 @@ export function createSceneViewMode(apply, initiallyPassenger = false, onFullscr
   };
 }
 
+// Android numeric keyboards may omit '-' even for negative ranges. Use a
+// regular keyboard for signed coordinates and parse them only on completed edits.
+export function signedNumber(value, limit) {
+  const normalized = String(value).trim().replace(/^−/, '-').replace(',', '.');
+  if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(normalized)) return NaN;
+  const number = Number(normalized);
+  return Number.isFinite(number) && Math.abs(number) <= limit ? number : NaN;
+}
+
+function signedInput(input, limit) {
+  input.type = 'text';
+  input.inputMode = 'text';
+  input.autocomplete = 'off';
+  input.autocapitalize = 'off';
+  input.spellcheck = false;
+  input.dataset.signedLimit = String(limit);
+}
+
+function readNumber(input) {
+  return input.dataset.signedLimit === undefined ? input.valueAsNumber : signedNumber(input.value, Number(input.dataset.signedLimit));
+}
+
 export function keyframePatch(object, key) {
   return {keyframes:[...object.keyframes.filter(frame => frame.time !== key.time), key],
     ...(key.time === 0 ? {position:key.position, rotation:key.rotation} : {})};
@@ -126,8 +148,7 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, alphabetArch
       const signed = /position|rotation/i.test(field);
       if (signed) {
         const limit = /rotation/i.test(field) ? 360000 : 1000;
-        input.min = -limit;
-        input.max = limit;
+        signedInput(input, limit);
       } else {
         input.min = '.001';
         input.max = '1000';
@@ -135,23 +156,7 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, alphabetArch
       input.name = field + index;
       if (field.startsWith('key')) input.id = field + index;
       row.append(input);
-      if (signed) {
-        const wrapper = document.createElement('div');
-        wrapper.className = 'scene-signed-field';
-        const sign = document.createElement('button');
-        sign.type = 'button';
-        sign.textContent = '±';
-        sign.title = 'Change sign';
-        sign.setAttribute('aria-label', 'Change sign of ' + label + ' ' + axis);
-        sign.onpointerdown = event => event.preventDefault();
-        sign.onclick = () => {
-          if (!Number.isFinite(input.valueAsNumber)) return;
-          input.value = input.value.startsWith('-') ? input.value.slice(1) : '-' + input.value;
-          input.dispatchEvent(new Event('change', {bubbles:true}));
-        };
-        wrapper.append(row, sign);
-        group.append(wrapper);
-      } else group.append(row);
+      group.append(row);
     });
     parent.append(group);
   }
@@ -161,6 +166,7 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, alphabetArch
   addVector($('scene-dimensions'), 'dimensions', 'Dimensions (m)');
   addVector($('scene-key-transform'), 'keyPosition', 'Position (m)');
   addVector($('scene-key-transform'), 'keyRotation', 'Rotation (°)');
+  degrees.forEach((_,i) => signedInput($('scene-view-' + i), 1000));
 
   function animationOptions() {
     const type = objectInput('animation').value;
@@ -506,7 +512,7 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, alphabetArch
     commit(cleaned.scene, cleaned.files);
   });
   const currentObject = () => project.objects.find(item => item.id === selected);
-  const readVector = name => degrees.map((_, i) => objectInput(name + i).valueAsNumber);
+  const readVector = name => degrees.map((_, i) => readNumber(objectInput(name + i)));
 
   function readChangedProperty(object, name) {
     if (['name','shape','color','text','asset'].includes(name)) {
@@ -534,6 +540,9 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, alphabetArch
     const object = currentObject();
     if (!object || busy || !field.name) return;
     if (!field.checkValidity()) { field.reportValidity(); return; }
+    if (field.dataset.signedLimit !== undefined && !Number.isFinite(readNumber(field))) {
+      report('Enter a valid signed number.', true); return;
+    }
     const patch = readChangedProperty(object, field.name);
     if (!patch) return;
     if (playing) pause();
@@ -563,11 +572,11 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, alphabetArch
     if (!object || busy) return;
     if (playing) pause();
     const fields = [$('scene-key-time'), ...degrees.flatMap((_,i) => [$('keyPosition'+i),$('keyRotation'+i)])];
-    if (fields.some(field => !field.checkValidity() || !Number.isFinite(field.valueAsNumber))) return;
+    if (fields.some(field => !field.checkValidity() || !Number.isFinite(readNumber(field)))) { report('Enter valid keyframe coordinates and time.', true); return; }
     const seconds = $('scene-key-time').valueAsNumber;
     const key = {time:seconds, easing:$('scene-key-easing').value,
-      position:degrees.map((_, i) => $('keyPosition'+i).valueAsNumber),
-      rotation:degrees.map((_, i) => $('keyRotation'+i).valueAsNumber)};
+      position:degrees.map((_, i) => readNumber($('keyPosition'+i))),
+      rotation:degrees.map((_, i) => readNumber($('keyRotation'+i)))};
     const patch = keyframePatch(object, key);
     void changeObject(object.id, patch, files, project.assets, seconds).then(() => {
       time = seconds;
@@ -593,7 +602,7 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, alphabetArch
 
   function readSceneSettings() {
     const settings = {title:$('scene-title').value.trim(), duration:$('scene-duration').valueAsNumber,
-      viewer:degrees.map((_, index) => $('scene-view-' + index).valueAsNumber)};
+      viewer:degrees.map((_, index) => readNumber($('scene-view-' + index)))};
     if (project.globalSound) settings.globalSound = {...project.globalSound,
       volume:$('scene-global-sound-volume').valueAsNumber, loop:$('scene-global-sound-loop').checked};
     return settings;

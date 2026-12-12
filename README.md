@@ -32,8 +32,9 @@ Self-contained GLB models are available. Scene settings provide a non-positional
 global sound with volume and loop controls. Local sound is an object property,
 not a separate object. Only assets referenced by objects or the global sound
 are persisted or included in the scene ZIP.
-Under step 4, attach a local audio file to a shape or model, adjust its volume
-and choose whether it loops. Positional sound follows the entire object transform,
+Under step 5 (Sound), attach a local audio file to a shape or model and choose
+whether it loops (on by default). Local and global volume sliders range from
+1 to 10 (5 is normal gain, 10 is double gain). Positional sound follows the entire object transform,
 is embedded in the scene ZIP and defaults to looping during the object cue.
 With Loop off, it plays once when the emitter passes within 4 m of the camera.
 Spatial attenuation starts at 4 m and increases as distance grows.

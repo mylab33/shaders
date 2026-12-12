@@ -1,4 +1,4 @@
-import {createScenePreview} from './scene-preview.js?v=scenes2';
+import {createScenePreview} from './scene-preview.js?v=scene-text1';
 import {checkAssets, exportScene, newObject, newScene, openScene, validateScene, shapeDimensions} from './scene-project.js?v=scenes2';
 
 import {sampleMotion} from './scene-motion.js';

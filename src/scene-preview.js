@@ -30,6 +30,23 @@ function modelLoader() {
   return new GLTFLoader(manager);
 }
 
+// Fit the complete glyph geometry to the container's local X/Y extent.
+// The two axes are independent; preserve extrusion relative to height
+// unless the available depth requires a smaller Z scale.
+export function fitTextToDimensions(text, dimensions) {
+  const bounds = new THREE.Box3().setFromObject(text, true);
+  const size = bounds.getSize(new THREE.Vector3());
+  const center = bounds.getCenter(new THREE.Vector3());
+  const [width, height, depth] = dimensions;
+  const x = width / Math.max(Number.EPSILON, size.x);
+  const y = height / Math.max(Number.EPSILON, size.y);
+  const z = size.z > 0 ? Math.min(y, depth / size.z) : y;
+  for (const glyph of text.children) glyph.position.sub(center);
+  const fit = [x, y, z];
+  text.scale.fromArray(fit);
+  return fit;
+}
+
 export function createScenePreview({canvas, checkShader, makeMaterial, onSelect, onTransform}) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#111827');
@@ -163,21 +180,13 @@ export function createScenePreview({canvas, checkShader, makeMaterial, onSelect,
         const geometry = object.shape === 'cylinder'
           ? new THREE.CylinderGeometry(.5, .5, 1, 48).scale(w, h, d)
           : new THREE.BoxGeometry(w, h, d);
-        entry.shape = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({color:object.color}));
+        entry.shape = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({color:object.color, wireframe:true, transparent:true, opacity:.3, depthWrite:false}));
         local.add(entry.shape);
         if (object.text.trim()) {
           entry.text = new THREE.Group();
           local.add(entry.text);
           entry.animate = await buildText(entry.text, object, file);
-          const bounds = new THREE.Box3().setFromObject(entry.text);
-          const size = bounds.getSize(new THREE.Vector3());
-          const center = bounds.getCenter(new THREE.Vector3());
-          const fit = Math.min(w * .85 / Math.max(.001,size.x), h * .85 / Math.max(.001,size.y));
-          // Center the glyphs on the front surface, including the cylindrical tangent.
-          entry.text.children.forEach(glyph => glyph.position.sub(center));
-          entry.text.position.z = d / 2 + size.z * fit / 2 + .005;
-          entry.text.userData.fit = fit;
-          entry.text.scale.setScalar(fit);
+          entry.textFit = fitTextToDimensions(entry.text, object.dimensions);
         }
       }
       if (object.type === 'model') {
@@ -256,7 +265,7 @@ export function createScenePreview({canvas, checkShader, makeMaterial, onSelect,
     update(object) { apply(entries.get(object.id), object); },
     frame(time, playing, previewTiming, playAudio) {
       if (!passenger && orbit.enabled) orbit.update();
-      for (const {root, local:group, object, sound, animate, text} of entries.values()) {
+      for (const {root, local:group, object, sound, animate, text, textFit, shape} of entries.values()) {
         const local = time - object.start;
         if (!dragging) {
           const pose = previewTiming ? sampleMotion(object, time) : object;
@@ -269,10 +278,11 @@ export function createScenePreview({canvas, checkShader, makeMaterial, onSelect,
         group.scale.fromArray(intrinsic.scale);
         const visible = local >= 0 && (object.end === null || time <= object.end);
         root.visible = (!previewTiming || visible) && (!sound || !passenger);
+        if (shape) shape.visible = !passenger && !playing;
         if (animate) {
           animate(time);
           const entrance = previewTiming && object.enter ? THREE.MathUtils.smoothstep(local, 0, object.enter) : 1;
-          text.scale.setScalar((text.userData.fit ?? 1) * (.6 + .4 * entrance));
+          text.scale.fromArray(textFit.map(axis => axis * (.6 + .4 * entrance)));
         }
         if (sound) {
           const audible = playing && visible && local < sound.buffer.duration;

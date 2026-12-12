@@ -94,7 +94,6 @@ body.preview-expanded{overflow:hidden}
 .scene-track{height:24px;background:#182337;border-radius:4px;position:relative}
 .scene-track::after{content:"";position:absolute;top:0;bottom:0;left:var(--playhead,0%);border-left:1px solid #f2dec4;pointer-events:none}
 .scene-track button{position:absolute;top:2px;min-width:16px;height:20px;padding:0 5px;border-radius:3px;border-color:#456c73;background:#274b55;text-align:left;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.scene-track button[data-type=audio]{background:#694929;border-color:#ad825a}
 .scene-track button[data-type=shape]{background:#443562;border-color:#806ab0}
 .scene-track button[aria-pressed=true]{border-color:#fff1dc}
 

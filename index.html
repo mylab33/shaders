@@ -5,7 +5,7 @@
 <title>ShaderLab · Material Studio</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="./style.css?v=scene-loop1">
+<link rel="stylesheet" href="./style.css?v=scene-global-audio1">
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.181.2/build/three.module.js",
 "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.181.2/examples/jsm/",
@@ -116,9 +116,40 @@
 <div class="toolbar nav-bottom"><button id="prev-step">Previous</button><button id="next-step">Next</button></div>
 <p id="ai-status" role="status"></p></section>
 <section class="editor scene-editor" id="scene-editor" hidden>
+<details class="scene-secondary"><summary>Scene settings &amp; files</summary>
+<form id="scene-settings">
+
+<div class="scene-fields">
+<label>Title <input id="scene-title" required maxlength="100"></label>
+<label>Duration (s) <input id="scene-duration" type="number" required min=".1" max="600" step="any"></label>
+</div>
+<fieldset class="scene-vector"><legend>Passenger position (m)</legend>
+<label>X <input id="scene-view-0" type="number" step="any" required></label>
+<label>Y <input id="scene-view-1" type="number" step="any" required></label>
+<label>Z <input id="scene-view-2" type="number" step="any" required></label>
+</fieldset>
+<fieldset class="scene-section">
+<legend>Global sound</legend>
+<p class="scene-hint" id="scene-global-sound-name">No global sound</p>
+<button id="scene-global-sound-attach" type="button" data-file-input="scene-global-sound-import">Attach global sound…</button>
+<input id="scene-global-sound-import" type="file" hidden>
+<div id="scene-global-sound-options" class="scene-fields" hidden>
+<label>Volume <input id="scene-global-sound-volume" type="number" min="0" max="2" step="any" required disabled></label>
+<label class="check"><input id="scene-global-sound-loop" type="checkbox" disabled> Loop</label>
+</div>
+<button id="scene-global-sound-remove" type="button" hidden>Remove global sound</button>
+</fieldset>
+<button type="submit">Apply scene settings</button>
+</form>
+<div class="scene-files">
+<button type="button" data-file-input="scene-import">Open scene ZIP…</button><input id="scene-import" type="file" hidden>
+<div class="toolbar"><button id="scene-new" type="button">New scene</button><button id="scene-export" type="button">Export scene ZIP</button></div>
+</div>
+</details>
 <div class="scene-workspace-heading">
 <h2>Objects</h2>
-<button id="scene-add-object" type="button" class="scene-primary">+ Add object</button>
+<div class="toolbar"><button id="scene-add-object" type="button" class="scene-primary">+ Add object</button>
+<button type="button" data-file-input="scene-model-import">+ Model (GLB)</button><input id="scene-model-import" type="file" hidden></div>
 </div>
 <div class="scene-object-picker">
 <label>Selected object <select id="scene-objects"></select></label>
@@ -144,7 +175,7 @@
 <div id="scene-dimensions"></div>
 <label>Color <input name="color" type="color"></label>
 </div>
-<p data-scene-types="model audio" class="scene-hint">Imported objects have their own geometry. Adjust their scale in step 5.</p>
+<p data-scene-type="model" class="scene-hint">Imported objects have their own geometry. Adjust their scale in step 5.</p>
 </section>
 <section class="scene-step-panel" data-scene-panel="3" hidden>
 <h2>3 · Text &amp; alphabet</h2>
@@ -155,7 +186,6 @@
 <button type="button" data-file-input="scene-alphabet-import">Import alphabet ZIP…</button>
 <input id="scene-alphabet-import" type="file" hidden>
 </div>
-<label data-scene-type="audio">Volume <input name="volume" type="number" min="0" max="2" step="any" required></label>
 </section>
 <section class="scene-step-panel" data-scene-panel="4" hidden>
 <h2>4 · Intrinsic animation &amp; sound</h2>
@@ -218,31 +248,6 @@
 <button id="scene-delete" type="button" class="scene-danger">Delete object</button>
 </details>
 </section>
-<details class="scene-secondary"><summary>Scene settings &amp; files</summary>
-<form id="scene-settings">
-
-<div class="scene-fields">
-<label>Title <input id="scene-title" required maxlength="100"></label>
-<label>Duration (s) <input id="scene-duration" type="number" required min=".1" max="600" step="any"></label>
-</div>
-<fieldset class="scene-vector"><legend>Passenger position (m)</legend>
-<label>X <input id="scene-view-0" type="number" step="any" required></label>
-<label>Y <input id="scene-view-1" type="number" step="any" required></label>
-<label>Z <input id="scene-view-2" type="number" step="any" required></label>
-</fieldset>
-<button type="submit">Apply scene settings</button>
-</form>
-<div class="scene-files">
-<button type="button" data-file-input="scene-import">Open scene ZIP…</button><input id="scene-import" type="file" hidden>
-<div class="toolbar"><button id="scene-new" type="button">New scene</button><button id="scene-export" type="button">Export scene ZIP</button></div>
-</div>
-</details>
-<details class="scene-secondary"><summary>Asset library</summary>
-<label>Imported alphabets <select id="scene-alphabets"></select></label>
-<button id="scene-remove-alphabet" type="button">Remove selected alphabet</button>
-<button type="button" data-file-input="scene-model-import">Add 3D model (GLB)…</button><input id="scene-model-import" type="file" hidden>
-<button type="button" data-file-input="scene-audio-import">Add independent spatial sound…</button><input id="scene-audio-import" type="file" hidden>
-</details>
 <p id="scene-status" role="status"></p>
 </section>
 <section class="preview" id="preview">
@@ -271,4 +276,4 @@
 <div id="scene-tracks" class="scene-tracks"></div>
 </section>
 </section></main>
-<script type="module" src="./src/main.js?v=scene-user-view1"></script></body></html>
+<script type="module" src="./src/main.js?v=scene-global-audio1"></script></body></html>

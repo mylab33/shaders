@@ -102,3 +102,38 @@ test('positional audio is a child of the animated object and follows its world p
   assert.equal(entry.sound.isPlaying,false);
   preview.remove(object.id);
 });
+
+test('global sound is non-positional, loops independently of camera position, and stops at scene pause',async()=>{
+  const param=()=>({value:1,setTargetAtTime(v){this.value=v}});
+  const node=()=>({connect(){},disconnect(){}});
+  const sources=[];
+  THREE.AudioContext.setContext({
+    currentTime:0,state:'running',destination:{},listener:{setPosition(){},setOrientation(){}},
+    createGain:()=>({...node(),gain:param()}),
+    createPanner(){throw Error('Global audio must not use a panner')},
+    async decodeAudioData(){return {duration:2}},
+    createBufferSource(){
+      const source={...node(),playbackRate:param(),start(_when,offset){this.offset=offset},stop(){this.stopped=true}};
+      sources.push(source);return source;
+    }
+  });
+  const canvas={style:{},addEventListener(){},removeEventListener(){},getRootNode(){return this}};
+  const preview=createScenePreview({canvas});
+  const config={asset:'ambience',volume:.4,loop:true};
+  const entry=await preview.buildGlobalSound(config,new Blob(['audio']));
+  preview.setGlobalSound(entry);
+  assert.ok(entry.sound instanceof THREE.Audio);
+  assert.equal(entry.sound instanceof THREE.PositionalAudio,false);
+  preview.frame(2.5,true,true,true);
+  assert.equal(sources[0].offset,.5);
+  assert.equal(entry.sound.getVolume(),.4);
+  preview.setPassenger(true,[10,1.65,20]);
+  preview.frame(3,true,true,true);
+  assert.equal(sources.length,1);
+  preview.stopAudio();
+  assert.equal(entry.sound.isPlaying,false);
+  preview.frame(.3,true,true,true);
+  assert.equal(sources[1].offset,.3);
+  preview.setGlobalSound(undefined);
+  assert.equal(entry.sound.isPlaying,false);
+});

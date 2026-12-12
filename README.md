@@ -28,7 +28,10 @@ and choose its shape (1 m cube, 2 × 1 × 1 m rectangle, or cylinder Ø 1 m × 2
 Set dimensions in meters and fit shader alphabet text across the full width and
 height of the object. Shapes are wireframe guides in the editor and invisible
 in passenger view and during playback; only the text is rendered.
-Self-contained GLB models and independent spatial audio are also available.
+Self-contained GLB models are available. Scene settings provide a non-positional
+global sound with volume and loop controls. Local sound is an object property,
+not a separate object. Only assets referenced by objects or the global sound
+are persisted or included in the scene ZIP.
 Under step 4, attach a local audio file to a shape or model, adjust its volume
 and choose whether it loops. Positional sound follows the entire object transform,
 starts at its timeline cue, and is embedded in the scene ZIP.

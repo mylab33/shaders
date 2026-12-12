@@ -8,6 +8,12 @@ import {importPackage} from './package.js?v=import-formats1';
 import {DEFAULT_SETTINGS} from './format.js?v=edges1';
 import {restoreTemporalSettings, temporalSample} from './temporal.js?v=speed1';
 
+function disposeAudio(sound) {
+  if (sound.isPlaying) sound.stop();
+  sound.disconnect();
+  sound.gain.disconnect();
+}
+
 function dispose(root) {
   root.traverse(item => {
     item.geometry?.dispose();
@@ -15,11 +21,7 @@ function dispose(root) {
       for (const value of Object.values(material)) if (value?.isTexture) value.dispose();
       material.dispose();
     }
-    if (item instanceof THREE.PositionalAudio) {
-      if (item.isPlaying) item.stop();
-      item.disconnect();
-      item.gain.disconnect();
-    }
+    if (item instanceof THREE.PositionalAudio) disposeAudio(item);
   });
 }
 
@@ -77,7 +79,7 @@ export function createScenePreview({canvas, checkShader, makeMaterial, onSelect,
   const ray = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
   const alphabetCache = new WeakMap();
-  let listener, active = false, passenger = false, editable = true, selected, start, dragging = false;
+  let listener, globalSound, active = false, passenger = false, editable = true, selected, start, dragging = false;
 
   function updateControls() {
     orbit.enabled = active && !passenger && !dragging;
@@ -205,18 +207,9 @@ export function createScenePreview({canvas, checkShader, makeMaterial, onSelect,
         const result = await modelLoader().parseAsync(await file.arrayBuffer(), '');
         local.add(result.scene);
       }
-      if (object.type === 'audio' || object.sound) {
-        listener ??= new THREE.AudioListener();
-        if (!listener.parent) camera.add(listener);
-        const audioFile = object.type === 'audio' ? file : soundFile;
-        const buffer = await listener.context.decodeAudioData(await audioFile.arrayBuffer());
-        const sound = new THREE.PositionalAudio(listener);
-        sound.setBuffer(buffer);
-        sound.setRefDistance(1);
-        local.add(sound);
-        if (object.type === 'audio') local.add(new THREE.Mesh(new THREE.OctahedronGeometry(.13),
-          new THREE.MeshBasicMaterial({color:'#f5b77a', wireframe:true})));
-        entry.sound = sound;
+      if (object.sound) {
+        entry.sound = await createAudio(object.sound, soundFile, true);
+        local.add(entry.sound);
       }
       apply(entry, object);
       return entry;
@@ -233,17 +226,57 @@ export function createScenePreview({canvas, checkShader, makeMaterial, onSelect,
     entry.root.scale.fromArray(object.scale);
     if (entry.shape) entry.shape.material.color.set(object.color);
     if (entry.sound) {
-      entry.sound.setVolume(object.type === 'audio' ? object.volume : object.sound.volume);
-      entry.sound.setLoop(object.sound?.loop === true);
+      entry.sound.setVolume(object.sound.volume);
+      entry.sound.setLoop(object.sound.loop);
+    }
+  }
+
+  async function createAudio(config, file, positional) {
+    listener ??= new THREE.AudioListener();
+    if (!listener.parent) camera.add(listener);
+    const buffer = await listener.context.decodeAudioData(await file.arrayBuffer());
+    const sound = positional ? new THREE.PositionalAudio(listener) : new THREE.Audio(listener);
+    sound.setBuffer(buffer);
+    sound.setVolume(config.volume);
+    sound.setLoop(config.loop);
+    if (positional) sound.setRefDistance(1);
+    return sound;
+  }
+
+  async function buildGlobalSound(config, file) {
+    if (!config) return undefined;
+    return {config, sound:await createAudio(config, file, false)};
+  }
+
+  function setGlobalSound(entry) {
+    if (globalSound) disposeAudio(globalSound.sound);
+    globalSound = entry;
+  }
+
+  function updateGlobalSound(config) {
+    if (!globalSound) return;
+    globalSound.config = config;
+    globalSound.sound.setVolume(config.volume);
+    globalSound.sound.setLoop(config.loop);
+  }
+
+  function playSound(sound, offset, playing, playAudio) {
+    const audible = playing && offset !== null;
+    if (!audible && sound.isPlaying) sound.stop();
+    if (audible && !sound.isPlaying && playAudio && listener.context.state === 'running') {
+      sound.offset = offset;
+      sound.play();
     }
   }
 
   function stopAudio() {
+    if (globalSound?.sound.isPlaying) globalSound.sound.stop();
     for (const {sound} of entries.values()) if (sound?.isPlaying) sound.stop();
   }
 
   return {
     scene, camera, build, getAlphabet, disposal:entry => dispose(entry.root), stopAudio,
+    buildGlobalSound, setGlobalSound, updateGlobalSound,
     async resumeAudio() { if (listener?.context.state !== 'running') await listener?.context.resume(); },
     setActive(value) { active = value; updateControls(); },
     setEditable(value) { editable = value; updateControls(); },
@@ -283,6 +316,10 @@ export function createScenePreview({canvas, checkShader, makeMaterial, onSelect,
     update(object) { apply(entries.get(object.id), object); },
     frame(time, playing, previewTiming, playAudio) {
       if (!passenger && orbit.enabled) orbit.update();
+      if (globalSound) {
+        const offset = soundOffset({start:0, end:null, sound:globalSound.config}, time, globalSound.sound.buffer.duration);
+        playSound(globalSound.sound, offset, playing, playAudio);
+      }
       for (const {root, local:group, object, sound, animate, text, textFit, shape} of entries.values()) {
         const local = time - object.start;
         if (!dragging) {
@@ -295,7 +332,7 @@ export function createScenePreview({canvas, checkShader, makeMaterial, onSelect,
         group.rotation.set(...intrinsic.rotation);
         group.scale.fromArray(intrinsic.scale);
         const visible = local >= 0 && (object.end === null || time <= object.end);
-        root.visible = (!previewTiming || visible) && (object.type !== 'audio' || !passenger);
+        root.visible = !previewTiming || visible;
         if (shape) shape.visible = !passenger && !playing;
         if (animate) {
           animate(time);
@@ -304,12 +341,7 @@ export function createScenePreview({canvas, checkShader, makeMaterial, onSelect,
         }
         if (sound) {
           const offset = soundOffset(object, time, sound.buffer.duration);
-          const audible = playing && offset !== null;
-          if (!audible && sound.isPlaying) sound.stop();
-          if (audible && !sound.isPlaying && playAudio && listener.context.state === 'running') {
-            sound.offset = offset;
-            sound.play();
-          }
+          playSound(sound, offset, playing, playAudio);
         }
       }
     }

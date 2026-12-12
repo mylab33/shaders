@@ -92,6 +92,12 @@ export function validateScene(scene) {
       object.asset = asset;
     }
     if (type === 'audio') object.volume = number(volume, 0, 2);
+    if (item.sound !== undefined) {
+      const sound = item.sound;
+      if (type === 'audio' || !sound || assetTypes.get(sound.asset) !== 'audio' || typeof sound.loop !== 'boolean')
+        throw Error('Invalid attached audio for ' + name + '.');
+      object.sound = {asset:sound.asset, volume:number(sound.volume, 0, 2), loop:sound.loop};
+    }
     const animation = item.animation;
     if (!animation || !ANIMATIONS.includes(animation.type) || !['x','y','z'].includes(animation.direction)) throw Error('Invalid intrinsic animation.');
     object.animation = {type:animation.type, amplitude:number(animation.amplitude, 0, 10),
@@ -109,6 +115,14 @@ export function validateScene(scene) {
   });
   return {...newScene(), title:string(scene.title, 100), duration,
     viewer:vector(scene.viewer, -1000, 1000), assets, objects};
+}
+
+export function discardUnusedAssets(scene, files, candidates) {
+  const referenced = new Set(scene.objects.flatMap(object => [object.asset, object.sound?.asset]));
+  const unused = new Set(candidates.filter(id => id && !referenced.has(id)));
+  const nextFiles = new Map(files);
+  for (const id of unused) nextFiles.delete(id);
+  return {scene:{...scene, assets:scene.assets.filter(asset => !unused.has(asset.id))}, files:nextFiles};
 }
 
 export function checkAssets(scene, files) {

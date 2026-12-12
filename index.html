@@ -158,7 +158,7 @@
 <label data-scene-type="audio">Volume <input name="volume" type="number" min="0" max="2" step="any" required></label>
 </section>
 <section class="scene-step-panel" data-scene-panel="4" hidden>
-<h2>4 · Intrinsic animation</h2>
+<h2>4 · Intrinsic animation &amp; sound</h2>
 <label>Animation <select name="animation"><option value="static">Static</option><option value="bounce">Bounce</option><option value="dance">Dance</option><option value="flow">Flow</option></select></label>
 <div id="scene-animation-options" class="scene-fields" hidden>
 <label>Amplitude <input name="amplitude" type="number" min="0" max="10" step="any"></label>
@@ -166,6 +166,17 @@
 <label id="scene-animation-direction">Direction <select name="direction"><option value="x">X</option><option value="y">Y</option><option value="z">Z</option></select></label>
 </div>
 <label data-scene-type="shape">Text entrance (s) <input name="enter" type="number" min="0" max="10" step="any" required></label>
+<fieldset class="scene-section" id="scene-attached-audio" data-scene-types="shape model">
+<legend>Local spatial sound</legend>
+<p id="scene-sound-name" class="scene-hint">No sound attached</p>
+<button id="scene-sound-attach" type="button" data-file-input="scene-sound-import">Attach sound…</button>
+<input id="scene-sound-import" type="file" hidden>
+<div id="scene-sound-options" class="scene-fields" hidden>
+<label>Volume <input name="soundVolume" type="number" min="0" max="2" step="any" required></label>
+<label class="check"><input name="soundLoop" type="checkbox"> Loop</label>
+</div>
+<button id="scene-sound-remove" type="button" hidden>Remove sound</button>
+</fieldset>
 </section>
 <section class="scene-step-panel" data-scene-panel="5" hidden>
 <h2>5 · Timeline movement</h2>
@@ -230,7 +241,7 @@
 <label>Imported alphabets <select id="scene-alphabets"></select></label>
 <button id="scene-remove-alphabet" type="button">Remove selected alphabet</button>
 <button type="button" data-file-input="scene-model-import">Add 3D model (GLB)…</button><input id="scene-model-import" type="file" hidden>
-<button type="button" data-file-input="scene-audio-import">Add spatial sound…</button><input id="scene-audio-import" type="file" hidden>
+<button type="button" data-file-input="scene-audio-import">Add independent spatial sound…</button><input id="scene-audio-import" type="file" hidden>
 </details>
 <p id="scene-status" role="status"></p>
 </section>
@@ -260,4 +271,4 @@
 <div id="scene-tracks" class="scene-tracks"></div>
 </section>
 </section></main>
-<script type="module" src="./src/main.js?v=scene-text1"></script></body></html>
+<script type="module" src="./src/main.js?v=scene-audio1"></script></body></html>

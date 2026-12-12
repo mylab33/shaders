@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import {fitTextToDimensions, createScenePreview} from '../src/scene-preview.js';
+import {fitTextToDimensions, createScenePreview, soundOffset} from '../src/scene-preview.js';
 import {newObject} from '../src/scene-project.js';
 
 const close = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-6, actual + ' != ' + expected);
@@ -48,4 +48,57 @@ test('shape is an editor-only wireframe and disappears during passenger view and
     assert.equal(entry.shape.visible,true);
     preview.remove(object.id);
   }
+});
+
+test('attached sound follows cues, looping and seeks', () => {
+  const object = newObject('shape',{start:2,end:8,sound:{asset:'horn',volume:1,loop:true}});
+  assert.equal(soundOffset(object,1,2),null);
+  assert.equal(soundOffset(object,2,2),0);
+  assert.equal(soundOffset(object,5,2),1);
+  assert.equal(soundOffset(object,8,2),null);
+  object.sound.loop=false;
+  assert.equal(soundOffset(object,3,2),1);
+  assert.equal(soundOffset(object,4,2),null);
+});
+
+test('positional audio is a child of the animated object and follows its world position',async () => {
+  const param = () => ({value:1,setTargetAtTime(v){this.value=v}});
+  const node = () => ({connect(){},disconnect(){}});
+  const panner = {...node(),position:[],setPosition(...xyz){this.position=xyz},setOrientation(){}};
+  const sources = [];
+  THREE.AudioContext.setContext({
+    currentTime:0,state:'running',destination:{},listener:{setPosition(){},setOrientation(){}},
+    createGain:()=>({...node(),gain:param()}),
+    createPanner:()=>panner,
+    async decodeAudioData(){return {duration:2}},
+    createBufferSource(){
+      const source = {...node(),playbackRate:param(),start(_when,offset){this.offset=offset},stop(){this.stopped=true}};
+      sources.push(source);return source;
+    }
+  });
+  const canvas = {style:{},addEventListener(){},removeEventListener(){},getRootNode(){return this}};
+  const preview = createScenePreview({canvas});
+  const object = newObject('shape',{position:[0,1,0],start:0,end:3,
+    animation:{type:'bounce',amplitude:1,speed:1,direction:'x'},
+    sound:{asset:'horn',volume:.5,loop:true},
+    keyframes:[{time:1,position:[4,1,0],rotation:[0,0,0],easing:'linear'}]});
+  const entry = await preview.build(object,undefined,new Blob(['audio']));
+  preview.insert(entry);
+  assert.equal(entry.sound.parent,entry.local);
+  assert.equal(entry.sound.getVolume(),.5);
+  assert.equal(entry.sound.getLoop(),true);
+  preview.setPassenger(true,[0,1.65,3]);
+  preview.frame(.25,true,true,true);
+  preview.scene.updateMatrixWorld(true);
+  assert.equal(entry.root.visible,true);
+  assert.equal(entry.shape.visible,false);
+  assert.equal(sources[0].offset,.25);
+  close(panner.position[0],1);
+  close(panner.position[1],2);
+  preview.stopAudio();
+  preview.frame(2.5,true,true,true);
+  assert.equal(sources[1].offset,.5);
+  preview.frame(3,true,true,true);
+  assert.equal(entry.sound.isPlaying,false);
+  preview.remove(object.id);
 });

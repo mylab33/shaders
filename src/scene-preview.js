@@ -14,9 +14,10 @@ function dispose(root) {
       for (const value of Object.values(material)) if (value?.isTexture) value.dispose();
       material.dispose();
     }
-    if (item.isAudio) {
+    if (item instanceof THREE.PositionalAudio) {
       if (item.isPlaying) item.stop();
       item.disconnect();
+      item.gain.disconnect();
     }
   });
 }
@@ -28,6 +29,14 @@ function modelLoader() {
     return url;
   });
   return new GLTFLoader(manager);
+}
+
+// Sound starts with the object's cue, uses local scene time, and follows timeline seeks.
+export function soundOffset(object, time, duration) {
+  const elapsed = time - object.start;
+  if (duration <= 0 || elapsed < 0 || (object.end !== null && time >= object.end)) return null;
+  if (object.sound?.loop) return elapsed % duration;
+  return elapsed < duration ? elapsed : null;
 }
 
 // Fit the complete glyph geometry to the container's local X/Y extent.
@@ -168,7 +177,7 @@ export function createScenePreview({canvas, checkShader, makeMaterial, onSelect,
     };
   }
 
-  async function build(object, file) {
+  async function build(object, file, soundFile) {
     const root = new THREE.Group();
     root.userData.sceneId = object.id;
     const local = new THREE.Group();
@@ -193,13 +202,16 @@ export function createScenePreview({canvas, checkShader, makeMaterial, onSelect,
         const result = await modelLoader().parseAsync(await file.arrayBuffer(), '');
         local.add(result.scene);
       }
-      if (object.type === 'audio') {
+      if (object.type === 'audio' || object.sound) {
         listener ??= new THREE.AudioListener();
         if (!listener.parent) camera.add(listener);
-        const buffer = await listener.context.decodeAudioData(await file.arrayBuffer());
+        const audioFile = object.type === 'audio' ? file : soundFile;
+        const buffer = await listener.context.decodeAudioData(await audioFile.arrayBuffer());
         const sound = new THREE.PositionalAudio(listener);
         sound.setBuffer(buffer);
-        local.add(sound, new THREE.Mesh(new THREE.OctahedronGeometry(.13),
+        sound.setRefDistance(1);
+        local.add(sound);
+        if (object.type === 'audio') local.add(new THREE.Mesh(new THREE.OctahedronGeometry(.13),
           new THREE.MeshBasicMaterial({color:'#f5b77a', wireframe:true})));
         entry.sound = sound;
       }
@@ -217,7 +229,10 @@ export function createScenePreview({canvas, checkShader, makeMaterial, onSelect,
     entry.root.rotation.set(...object.rotation.map(THREE.MathUtils.degToRad));
     entry.root.scale.fromArray(object.scale);
     if (entry.shape) entry.shape.material.color.set(object.color);
-    if (entry.sound) entry.sound.setVolume(object.volume);
+    if (entry.sound) {
+      entry.sound.setVolume(object.type === 'audio' ? object.volume : object.sound.volume);
+      entry.sound.setLoop(object.sound?.loop === true);
+    }
   }
 
   function stopAudio() {
@@ -277,7 +292,7 @@ export function createScenePreview({canvas, checkShader, makeMaterial, onSelect,
         group.rotation.set(...intrinsic.rotation);
         group.scale.fromArray(intrinsic.scale);
         const visible = local >= 0 && (object.end === null || time <= object.end);
-        root.visible = (!previewTiming || visible) && (!sound || !passenger);
+        root.visible = (!previewTiming || visible) && (object.type !== 'audio' || !passenger);
         if (shape) shape.visible = !passenger && !playing;
         if (animate) {
           animate(time);
@@ -285,10 +300,11 @@ export function createScenePreview({canvas, checkShader, makeMaterial, onSelect,
           text.scale.fromArray(textFit.map(axis => axis * (.6 + .4 * entrance)));
         }
         if (sound) {
-          const audible = playing && visible && local < sound.buffer.duration;
+          const offset = soundOffset(object, time, sound.buffer.duration);
+          const audible = playing && offset !== null;
           if (!audible && sound.isPlaying) sound.stop();
           if (audible && !sound.isPlaying && playAudio && listener.context.state === 'running') {
-            sound.offset = local;
+            sound.offset = offset;
             sound.play();
           }
         }

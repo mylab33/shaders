@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {sampleMotion, sampleAnimation} from '../src/scene-motion.js';
+import {sampleMotion, sampleAnimation, advanceSceneLoop} from '../src/scene-motion.js';
 
 const object = {position:[0,1,0], rotation:[0,0,0], keyframes:[
   {time:2, position:[4,1,0], rotation:[0,90,0], easing:'linear'},
@@ -26,4 +26,11 @@ test('procedural animation is deterministic and separate from motion', () => {
   assert.ok(flow.scale[2] > 1 && flow.scale[0] < 1);
   assert.deepEqual(sampleAnimation({type:'bounce',amplitude:1,speed:0},1).position,[0,0,0]);
   assert.deepEqual(sampleMotion(object,1).position,[2,1,0]);
+});
+
+test('scene playback wraps at the end and preserves overshoot across loops', () => {
+  assert.deepEqual(advanceSceneLoop(2, .5, 10), {time:2.5,wrapped:false});
+  assert.deepEqual(advanceSceneLoop(9.5, .5, 10), {time:0,wrapped:true});
+  assert.deepEqual(advanceSceneLoop(9.5, 1, 10), {time:.5,wrapped:true});
+  assert.deepEqual(advanceSceneLoop(9.5, 21, 10), {time:.5,wrapped:true});
 });

@@ -1,7 +1,7 @@
-import {createScenePreview} from './scene-preview.js?v=scene-audio1';
+import {createScenePreview} from './scene-preview.js?v=scene-loop1';
 import {checkAssets, exportScene, newObject, newScene, openScene, validateScene, shapeDimensions, discardUnusedAssets} from './scene-project.js?v=scene-audio1';
 
-import {sampleMotion} from './scene-motion.js';
+import {sampleMotion, advanceSceneLoop} from './scene-motion.js?v=scene-loop1';
 
 const $ = id => document.getElementById(id);
 const degrees = ['X', 'Y', 'Z'];
@@ -595,8 +595,9 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, alphabetArch
     },
     frame(delta) {
       if (playing) {
-        time = Math.min(project.duration, time + delta);
-        if (time >= project.duration) pause();
+        const next = advanceSceneLoop(time, delta, project.duration);
+        if (next.wrapped) preview.stopAudio();
+        time = next.time;
         syncTime();
       }
       preview.frame(time, playing, playing || passenger.checked || time > 0, true);

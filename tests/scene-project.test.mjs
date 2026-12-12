@@ -1,14 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import JSZip from 'jszip';
-import {buildSceneArchive, newObject, newScene, openScene, validateScene, discardUnusedAssets} from '../src/scene-project.js';
+import {buildSceneArchive, newObject, newScene, openScene, validateScene, pruneUnusedAssets} from '../src/scene-project.js';
 
 test('scene archive preserves portable scene data and binary assets', async () => {
   const scene = newScene();
   scene.title = 'Lima bus';
   scene.assets.push({id:'horn', type:'audio', name:'horn.wav'});
-  scene.objects.push(newObject('audio', {
-    asset:'horn', position:[-2, 1, 0], start:1.5, volume:.75
+  scene.objects.push(newObject('shape', {
+    sound:{asset:'horn',volume:.75,loop:false}, position:[-2, 1, 0], start:1.5
   }));
   const files = new Map([['horn', new Blob([new Uint8Array([42, 43, 44])])]]);
   const restored = await openScene(await buildSceneArchive(scene, files));
@@ -23,7 +23,7 @@ test('scene rejects unsafe asset IDs, references of the wrong type and reversed 
   scene.assets[0].id = 'horn';
   scene.objects.push(newObject('shape', {asset:'horn', text:'SUBE', enter:.2}));
   assert.throws(() => validateScene(scene), /Missing alphabet/);
-  scene.objects[0] = newObject('audio', {asset:'horn', volume:1, start:2, end:1});
+  scene.objects[0] = newObject('shape', {sound:{asset:'horn',volume:1,loop:false}, start:2, end:1});
   assert.throws(() => validateScene(scene), /out of range/);
 });
 
@@ -64,10 +64,39 @@ test('attached audio is validated, archived locally, and only discarded when no 
   assert.throws(()=>validateScene({...scene,objects:[{...shape,sound:{...shape.sound,asset:'missing'}}]}),/Invalid attached audio/);
   assert.throws(()=>validateScene({...scene,objects:[{...shape,sound:{...shape.sound,loop:'yes'}}]}),/Invalid attached audio/);
   assert.throws(()=>validateScene({...scene,objects:[{...shape,sound:{...shape.sound,volume:3}}]}),/out of range/);
-  const stillUsed = discardUnusedAssets({...scene,objects:[second]},files,['horn']);
+  const stillUsed = pruneUnusedAssets({...scene,objects:[second]},files);
   assert.equal(stillUsed.files.has('horn'),true);
-  const removed = discardUnusedAssets({...scene,objects:[]},files,['horn']);
+  const removed = pruneUnusedAssets({...scene,objects:[]},files);
   assert.equal(removed.files.has('horn'),false);
   assert.deepEqual(removed.scene.assets,[]);
   assert.equal(files.has('horn'),true);
+});
+
+test('global sound is persisted as a scene property; unused assets are omitted from the ZIP',async()=>{
+  const scene=newScene();
+  scene.assets=[
+    {id:'ambience',type:'audio',name:'city.wav'},
+    {id:'horn',type:'audio',name:'horn.wav'},
+    {id:'unused',type:'alphabet',name:'unused.zip'},
+    {id:'alphabet',type:'alphabet',name:'type.zip'}
+  ];
+  scene.globalSound={asset:'ambience',volume:.4,loop:true};
+  scene.objects=[newObject('shape',{asset:'alphabet',text:'BUS',sound:{asset:'horn',volume:.8,loop:false}})];
+  const files=new Map(scene.assets.map(asset=>[asset.id,new Blob([asset.id])]));
+  files.set('untracked',new Blob(['untracked']));
+  const cleaned=pruneUnusedAssets(scene,files);
+  assert.deepEqual(cleaned.scene.assets.map(x=>x.id),['ambience','horn','alphabet']);
+  assert.equal(cleaned.files.has('unused'),false);
+  assert.equal(cleaned.files.has('untracked'),false);
+  const archive=await buildSceneArchive(scene,files);
+  const zip=await JSZip.loadAsync(await archive.arrayBuffer());
+  assert.equal(zip.file('assets/unused.zip'),null);
+  const restored=await openScene(archive);
+  assert.deepEqual(restored.scene.globalSound,scene.globalSound);
+  assert.equal(restored.scene.objects.length,1);
+  assert.deepEqual([...restored.files.keys()],['ambience','horn','alphabet']);
+  const globalOnly=pruneUnusedAssets({...scene,objects:[]},files);
+  assert.deepEqual(globalOnly.scene.assets.map(x=>x.id),['ambience']);
+  assert.throws(()=>validateScene({...scene,globalSound:{asset:'alphabet',volume:1,loop:true}}),/Invalid global audio/);
+  assert.throws(()=>validateScene({...scene,objects:[newObject('audio',{name:'Independent sound',asset:'horn'})]}),/Invalid or duplicate object ID/);
 });

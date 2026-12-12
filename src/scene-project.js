@@ -2,7 +2,7 @@ import JSZip from 'jszip';
 import {download, readZip} from './package.js?v=import-formats1';
 
 export const ASSET_TYPES = {alphabet:'zip', model:'glb', audio:'audio'};
-const OBJECT_TYPES = ['shape', 'model', 'audio'];
+const OBJECT_TYPES = ['shape', 'model'];
 const MAX_ASSET_BYTES = 64 * 1024 * 1024;
 const MAX_PROJECT_BYTES = 192 * 1024 * 1024;
 const idPattern = /^[a-z0-9-]{1,80}$/;
@@ -21,7 +21,7 @@ export function defaultAnimation() {
   return {type:'static', amplitude:.25, speed:1, direction:'x'};
 }
 export function newObject(type, fields = {}) {
-  const name = {shape:'Object', model:'Model', audio:'Sound'}[type];
+  const name = {shape:'Object', model:'Model'}[type];
   return {id:crypto.randomUUID(), type, name, position:[0, 1, 0], rotation:[0, 0, 0],
     scale:[1, 1, 1], start:0, end:null,
     ...(type === 'shape' ? {shape:fields.shape ?? 'square', dimensions:shapeDimensions(fields.shape ?? 'square'), color:'#719e9a', text:'', enter:0} : {}),
@@ -61,10 +61,15 @@ export function validateScene(scene) {
     return {id, type, name:string(name, 180)};
   });
   const assetTypes = new Map(assets.map(asset => [asset.id, asset.type]));
+  function validateSound(sound, label) {
+    if (!sound || assetTypes.get(sound.asset) !== 'audio' || typeof sound.loop !== 'boolean')
+      throw Error('Invalid ' + label + '.');
+    return {asset:sound.asset, volume:number(sound.volume, 0, 2), loop:sound.loop};
+  }
   const duration = number(scene.duration, .1, 600);
   ids.clear();
   const objects = scene.objects.map(item => {
-    const {id, type, name, asset, text, color, volume, enter} = item;
+    const {id, type, name, asset, text, color, enter} = item;
     if (typeof id !== 'string' || !idPattern.test(id) || ids.has(id) || !OBJECT_TYPES.includes(type))
       throw Error('Invalid or duplicate object ID.');
     ids.add(id);
@@ -91,13 +96,7 @@ export function validateScene(scene) {
       if (assetTypes.get(asset) !== assetType) throw Error('Missing asset for ' + name + '.');
       object.asset = asset;
     }
-    if (type === 'audio') object.volume = number(volume, 0, 2);
-    if (item.sound !== undefined) {
-      const sound = item.sound;
-      if (type === 'audio' || !sound || assetTypes.get(sound.asset) !== 'audio' || typeof sound.loop !== 'boolean')
-        throw Error('Invalid attached audio for ' + name + '.');
-      object.sound = {asset:sound.asset, volume:number(sound.volume, 0, 2), loop:sound.loop};
-    }
+    if (item.sound !== undefined) object.sound = validateSound(item.sound, 'attached audio for ' + name);
     const animation = item.animation;
     if (!animation || !ANIMATIONS.includes(animation.type) || !['x','y','z'].includes(animation.direction)) throw Error('Invalid intrinsic animation.');
     object.animation = {type:animation.type, amplitude:number(animation.amplitude, 0, 10),
@@ -114,15 +113,17 @@ export function validateScene(scene) {
     return object;
   });
   return {...newScene(), title:string(scene.title, 100), duration,
-    viewer:vector(scene.viewer, -1000, 1000), assets, objects};
+    viewer:vector(scene.viewer, -1000, 1000), assets, objects,
+    ...(scene.globalSound !== undefined ? {globalSound:validateSound(scene.globalSound, 'global audio')} : {})};
 }
 
-export function discardUnusedAssets(scene, files, candidates) {
-  const referenced = new Set(scene.objects.flatMap(object => [object.asset, object.sound?.asset]));
-  const unused = new Set(candidates.filter(id => id && !referenced.has(id)));
-  const nextFiles = new Map(files);
-  for (const id of unused) nextFiles.delete(id);
-  return {scene:{...scene, assets:scene.assets.filter(asset => !unused.has(asset.id))}, files:nextFiles};
+// Assets are implementation details of object and scene properties, not a library.
+export function pruneUnusedAssets(scene, files) {
+  const referenced = new Set([scene.globalSound?.asset,
+    ...scene.objects.flatMap(object => [object.asset, object.sound?.asset])]);
+  const assets = scene.assets.filter(asset => referenced.has(asset.id));
+  const nextFiles = new Map(assets.filter(asset => files.has(asset.id)).map(asset => [asset.id, files.get(asset.id)]));
+  return {scene:{...scene, assets}, files:nextFiles};
 }
 
 export function checkAssets(scene, files) {
@@ -142,7 +143,7 @@ export async function openScene(file) {
   if (!manifest) throw Error('Choose a ZIP saved using Export scene ZIP.');
   const descriptor = JSON.parse(await manifest.async('string'));
   if (descriptor?.format !== 'shaderlab-scene') throw Error('Choose a ZIP saved using Export scene ZIP.');
-  const scene = validateScene(descriptor);
+  const {scene} = pruneUnusedAssets(validateScene(descriptor), new Map());
   const files = new Map();
   for (const asset of scene.assets) {
     const entry = zip.file(assetPath(asset));
@@ -154,11 +155,11 @@ export async function openScene(file) {
 }
 
 export async function buildSceneArchive(scene, files) {
-  const manifest = validateScene(scene);
-  checkAssets(manifest, files);
+  const {scene:manifest, files:usedFiles} = pruneUnusedAssets(validateScene(scene), files);
+  checkAssets(manifest, usedFiles);
   const zip = new JSZip();
   zip.file('manifest.json', JSON.stringify(manifest, null, 2));
-  for (const asset of manifest.assets) zip.file(assetPath(asset), await files.get(asset.id).arrayBuffer());
+  for (const asset of manifest.assets) zip.file(assetPath(asset), await usedFiles.get(asset.id).arrayBuffer());
   return zip.generateAsync({type:'blob', compression:'DEFLATE'});
 }
 

@@ -1,5 +1,5 @@
-import {createScenePreview} from './scene-preview.js?v=scene-loop1';
-import {checkAssets, exportScene, newObject, newScene, openScene, validateScene, shapeDimensions, discardUnusedAssets} from './scene-project.js?v=scene-audio1';
+import {createScenePreview} from './scene-preview.js?v=scene-global-audio1';
+import {checkAssets, exportScene, newObject, newScene, openScene, validateScene, shapeDimensions, pruneUnusedAssets} from './scene-project.js?v=scene-global-audio1';
 
 import {sampleMotion, advanceSceneLoop} from './scene-motion.js?v=scene-loop1';
 
@@ -57,8 +57,9 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, alphabetArch
   }
 
   function commit(next, nextFiles = files) {
-    project = next;
-    files = nextFiles;
+    const used = pruneUnusedAssets(next, nextFiles);
+    project = used.scene;
+    files = used.files;
     suggestion = undefined;
     $('scene-proposal').hidden = true;
     saveDraft();
@@ -203,8 +204,7 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, alphabetArch
       const row = document.createElement('div');
       row.className = 'scene-track';
       const button = rowButton(object, 'scene-clip');
-      const length = object.end === null && object.type === 'audio' ? 0 :
-        (object.end ?? project.duration) - object.start;
+      const length = (object.end ?? project.duration) - object.start;
       button.dataset.type = object.type;
       button.style.left = (object.start / project.duration * 100) + '%';
       button.style.width = (length / project.duration * 100) + '%';
@@ -226,7 +226,7 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, alphabetArch
     const object = project.objects.find(item => item.id === selected);
     inspector.hidden = !object;
     if (object) {
-      for (const name of ['name', 'text', 'color', 'volume', 'start', 'end', 'enter', 'shape']) {
+      for (const name of ['name', 'text', 'color', 'start', 'end', 'enter', 'shape']) {
         if (object[name] !== undefined) objectInput(name).value = object[name] ?? '';
       }
       for (const name of ['position', 'scale', 'rotation'])
@@ -271,11 +271,16 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, alphabetArch
       }));
       loadKey(object, Math.min(project.duration, time));
     }
-    const library = $('scene-alphabets');
-    const prior = library.value;
-    library.replaceChildren(...project.assets.filter(asset => asset.type === 'alphabet')
-      .map(asset => new Option(asset.name, asset.id)));
-    if ([...library.options].some(option => option.value === prior)) library.value = prior;
+    const global = project.globalSound;
+    $('scene-global-sound-name').textContent = global ?
+      project.assets.find(asset => asset.id === global.asset).name : 'No global sound';
+    $('scene-global-sound-attach').textContent = global ? 'Replace global sound…' : 'Attach global sound…';
+    $('scene-global-sound-options').hidden = !global;
+    $('scene-global-sound-remove').hidden = !global;
+    $('scene-global-sound-volume').value = global?.volume ?? 1;
+    $('scene-global-sound-volume').disabled = !global;
+    $('scene-global-sound-loop').checked = global?.loop ?? true;
+    $('scene-global-sound-loop').disabled = !global;
     project.viewer.forEach((value, index) => { $('scene-view-' + index).value = value; });
     setStep(editingStep);
     syncTime();
@@ -325,7 +330,9 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, alphabetArch
   }
 
   async function replace(next, nextFiles, persist = true) {
-    next = validateScene(next);
+    const used = pruneUnusedAssets(validateScene(next), nextFiles);
+    next = used.scene;
+    nextFiles = used.files;
     checkAssets(next, nextFiles);
     const entries = await buildEntries(next, nextFiles);
     for (const asset of next.assets) {
@@ -333,7 +340,11 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, alphabetArch
       try { await preview.getAlphabet(nextFiles.get(asset.id)); }
       catch (error) { entries.forEach(preview.disposal); throw error; }
     }
+    let global;
+    try { global = await preview.buildGlobalSound(next.globalSound, nextFiles.get(next.globalSound?.asset)); }
+    catch (error) { entries.forEach(preview.disposal); throw error; }
     preview.replace(entries);
+    preview.setGlobalSound(global);
     selected = undefined;
     setStep(1);
     preview.select(undefined);
@@ -359,7 +370,7 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, alphabetArch
     const prior = project.objects.find(item => item.id === id);
     if (!prior) return;
     const changed = {...project, assets, objects:project.objects.map(item => item.id === id ? {...item, ...patch} : item)};
-    const cleaned = discardUnusedAssets(changed, nextFiles, [prior.sound?.asset]);
+    const cleaned = pruneUnusedAssets(changed, nextFiles);
     const next = validateScene(cleaned.scene);
     checkAssets(next, cleaned.files);
     const updated = next.objects.find(item => item.id === id);
@@ -374,7 +385,7 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, alphabetArch
 
   async function attachSound(file) {
     const object = currentObject();
-    if (!object || object.type === 'audio') return;
+    if (!object) return;
     const asset = {id:crypto.randomUUID(), name:file.name.slice(0,180), type:'audio'};
     const patch = {...readObjectPatch(object),
       sound:{asset:asset.id, volume:1, loop:false}};
@@ -386,22 +397,14 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, alphabetArch
     const asset = {id:crypto.randomUUID(), name:name.slice(0, 180), type};
     const assets = [...project.assets, asset];
     const nextFiles = new Map(files).set(asset.id, file);
-    checkAssets({...project, assets}, nextFiles);
     if (type === 'alphabet') {
-      const next = validateScene({...project, assets});
+      const object = currentObject();
+      if (!object || object.type !== 'shape') return;
+      checkAssets({assets:[asset]}, nextFiles);
       await preview.getAlphabet(file);
-      const editingText = currentObject()?.type === 'shape' && editingStep === 3;
-      const draftText = editingText ? objectInput('text').value : '';
-      commit(next, nextFiles);
-      $('scene-alphabets').value = asset.id;
-      if (editingText) {
-        objectInput('asset').value = asset.id;
-        objectInput('text').value = draftText;
-      }
+      await changeObject(object.id, {...readObjectPatch(object), asset:asset.id}, nextFiles, assets);
     } else {
-      const fields = {asset:asset.id, name:asset.name.slice(0, 100)};
-      if (type === 'audio') fields.volume = 1;
-      await addObjects([newObject(type, fields)], assets, nextFiles);
+      await addObjects([newObject('model', {asset:asset.id, name:asset.name.slice(0,100)})], assets, nextFiles);
     }
     report(asset.name + ' added.');
   }
@@ -426,7 +429,17 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, alphabetArch
     if (object?.sound) await changeObject(object.id, {...readObjectPatch(object), sound:undefined});
   });
   bindUpload('scene-model-import', file => importAsset('model', file));
-  bindUpload('scene-audio-import', file => importAsset('audio', file));
+  bindUpload('scene-global-sound-import', async file => {
+    const asset = {id:crypto.randomUUID(), name:file.name.slice(0,180), type:'audio'};
+    const settings = readSceneSettings();
+    const globalSound = {...(settings.globalSound ?? {volume:1,loop:true}), asset:asset.id};
+    await applySceneSettings({...settings,globalSound}, new Map(files).set(asset.id,file), [...project.assets,asset]);
+    report('Global sound attached.');
+  });
+  $('scene-global-sound-remove').onclick = () => run(async () => {
+    await applySceneSettings({...readSceneSettings(),globalSound:undefined});
+    report('Global sound removed.');
+  });
   $('scene-current-alphabet').onclick = () => run(async () => {
     const {name, file} = await alphabetArchive((done, total) => report('Preparing alphabet ' + done + '/' + total + '…'));
     await importAsset('alphabet', file, name);
@@ -442,27 +455,16 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, alphabetArch
     await exportScene(project, files);
     report('Scene exported.');
   });
-  $('scene-add-object').onclick = () => run(() => addObjects([newObject('shape', {...($('scene-alphabets').value ? {asset:$('scene-alphabets').value} : {})})]));
+  $('scene-add-object').onclick = () => run(() => addObjects([newObject('shape')]));
   $('scene-delete').onclick = () => run(async () => {
     const id = selected;
-    const current = project.objects.find(object => object.id === id);
     const objects = project.objects.filter(object => object.id !== id);
-    const cleaned = discardUnusedAssets({...project, objects}, files,
-      [current.type !== 'shape' ? current.asset : undefined, current.sound?.asset]);
+    const cleaned = pruneUnusedAssets({...project, objects}, files);
     preview.remove(id);
     selected = undefined;
     preview.select(undefined);
     commit(cleaned.scene, cleaned.files);
   });
-  $('scene-remove-alphabet').onclick = () => run(async () => {
-    const id = $('scene-alphabets').value;
-    if (!id) return;
-    if (project.objects.some(object => object.asset === id)) throw Error('Remove or reassign text using this alphabet first.');
-    const nextFiles = new Map(files);
-    nextFiles.delete(id);
-    commit({...project, assets:project.assets.filter(asset => asset.id !== id)}, nextFiles);
-  });
-
   function readObjectPatch(object) {
     const patch = {name:objectInput('name').value.trim(), start:objectInput('start').valueAsNumber,
       end:objectInput('end').value ? objectInput('end').valueAsNumber : null};
@@ -479,7 +481,6 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, alphabetArch
       patch.text = objectInput('text').value.normalize('NFC');
       patch.enter = objectInput('enter').valueAsNumber;
     }
-    if (object.type === 'audio') patch.volume = objectInput('volume').valueAsNumber;
     if (object.sound) patch.sound = {...object.sound, volume:objectInput('soundVolume').valueAsNumber,
       loop:objectInput('soundLoop').checked};
     patch.animation = {type:objectInput('animation').value, amplitude:objectInput('amplitude').valueAsNumber,
@@ -531,15 +532,29 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, alphabetArch
     if (object) await changeObject(object.id, {keyframes:object.keyframes.filter(k => k.time !== $('scene-key-time').valueAsNumber)});
   });
 
+  function readSceneSettings() {
+    const settings = {title:$('scene-title').value.trim(), duration:$('scene-duration').valueAsNumber,
+      viewer:degrees.map((_, index) => $('scene-view-' + index).valueAsNumber)};
+    if (project.globalSound) settings.globalSound = {...project.globalSound,
+      volume:$('scene-global-sound-volume').valueAsNumber, loop:$('scene-global-sound-loop').checked};
+    return settings;
+  }
+
+  async function applySceneSettings(patch, nextFiles=files, assets=project.assets) {
+    const cleaned = pruneUnusedAssets({...project,...patch,assets}, nextFiles);
+    const next = validateScene(cleaned.scene);
+    checkAssets(next, cleaned.files);
+    if (project.globalSound?.asset !== next.globalSound?.asset) {
+      preview.setGlobalSound(await preview.buildGlobalSound(next.globalSound, cleaned.files.get(next.globalSound?.asset)));
+    } else if (next.globalSound) preview.updateGlobalSound(next.globalSound);
+    time = Math.min(time, next.duration);
+    if (viewMode.isPassenger()) preview.setPassenger(true, next.viewer);
+    commit(next, cleaned.files);
+  }
+
   $('scene-settings').onsubmit = event => {
     event.preventDefault();
-    void run(async () => {
-      const next = validateScene({...project, title:$('scene-title').value.trim(), duration:$('scene-duration').valueAsNumber,
-        viewer:degrees.map((_, index) => $('scene-view-' + index).valueAsNumber)});
-      time = Math.min(time, next.duration);
-      if (viewMode.isPassenger()) preview.setPassenger(true, next.viewer);
-      commit(next);
-    });
+    void run(() => applySceneSettings(readSceneSettings()));
   };
 
   $('scene-transform').onchange = event => preview.setMode(event.target.value);
@@ -577,7 +592,7 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, alphabetArch
       const patch = await ai.suggestSceneEdit(object, direction, state.duration);
       if (!patch || project !== state || selected !== object.id) { report(''); return; }
       const allowed = ['name', 'position', 'rotation', 'scale', 'start', 'end',
-        ...({shape:['color','text','enter','shape','dimensions'], audio:['volume'], model:[]}[object.type])];
+        ...({shape:['color','text','enter','shape','dimensions'], model:[]}[object.type])];
       const entries = Object.entries(patch);
       if (!entries.length || entries.some(([name]) => !allowed.includes(name))) throw Error('The proposed edit uses unsupported fields.');
       validateScene({...state, objects:state.objects.map(item => item.id === object.id ? {...item, ...patch} : item)});

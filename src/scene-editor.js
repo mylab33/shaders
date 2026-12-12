@@ -133,13 +133,15 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, alphabetArch
     }
     for (const section of inspector.querySelectorAll('[data-scene-panel]'))
       section.hidden = Number(section.dataset.scenePanel) !== editingStep;
-    $('scene-step-prev').disabled = editingStep === 1;
-    $('scene-step-next').disabled = editingStep === MOTION_STEP;
   }
   for (const button of inspector.querySelectorAll('[data-scene-step]'))
-    button.onclick = () => setStep(Number(button.dataset.sceneStep));
-  $('scene-step-prev').onclick = () => setStep(editingStep - 1);
-  $('scene-step-next').onclick = () => setStep(editingStep + 1);
+    button.onclick = () => {
+      // Commit the focused field before hiding its tab, including on touch
+      // browsers that do not move focus to buttons when tapped.
+      const focused = document.activeElement;
+      if (form.contains(focused) || $('scene-motion-panel').contains(focused)) focused.blur();
+      setStep(Number(button.dataset.sceneStep));
+    };
   $('scene-objects').onchange = event => {
     if (busy || playing) event.target.value = selected ?? '';
     else select(event.target.value || undefined, 1);
@@ -360,7 +362,7 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, alphabetArch
     if (busy) return;
     busy = true;
     pause();
-    // On a field blur, keep Back/Next and the step tabs clickable while
+    // On a field blur, keep the step tabs clickable while
     // the preview rebuilds. Freeze editable fields to prevent lost edits.
     const locked = allowStepNavigation ? [...form.querySelectorAll('[data-scene-panel]'),$('scene-motion-panel'),$('scene-settings'),$('scene-objects')] : [panel];
     locked.forEach(element => { element.inert = true; });

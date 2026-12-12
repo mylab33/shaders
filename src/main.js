@@ -7,7 +7,7 @@ import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {DEFAULT_SETTINGS,NEUTRAL_MATERIAL,characters,glyphId} from './format.js?v=edges1';
 import {FONT_OPTIONS,loadFont,parseFont,buildGeometry,buildPreviewEdges} from './geometry.js?v=edges1';
 import {buildAlphabetArchive,exportPackage,readFontFile,readMaterialFile} from './package.js?v=import-formats1';
-import {initSceneEditor} from './scene-editor.js?v=scene-spatial-audio1';
+import {initSceneEditor} from './scene-editor.js?v=scene-sound-section1';
 import {initAI} from './ai.js?v=scenes2';
 import {initPhotoEditor,isPhotoFile} from './photo-editor.js?v=local-files1';
 import {outlineFont} from './photo-glyphs.js?v=photo2';

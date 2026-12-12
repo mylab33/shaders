@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {keyframePatch,signedNumber} from '../src/scene-editor.js';
+import {keyframePatch,signedNumber,volumeLevel,volumeGain} from '../src/scene-editor.js';
 import {newScene,newObject,validateScene,buildSceneArchive,openScene} from '../src/scene-project.js';
 import {createScenePreview} from '../src/scene-preview.js';
 
@@ -42,4 +42,16 @@ test('signed text input accepts direct negative and decimal coordinates but reje
   for (const value of ['','-','.', 'abc','10m','--10','-1001','Infinity','1,2.3'])
     assert.ok(Number.isNaN(signedNumber(value,1000)),value);
   assert.equal(signedNumber('-90',360000),-90);
+});
+
+test('scene volume slider levels map monotonically to audio gain and round-trip', () => {
+  for (let level = 1; level <= 10; level++) {
+    const gain = volumeGain(level);
+    assert.ok(gain >= 0 && gain <= 2);
+    assert.equal(volumeLevel(gain),level);
+  }
+  assert.equal(volumeGain(1),.2);
+  assert.equal(volumeGain(5),1);
+  assert.equal(volumeGain(10),2);
+  assert.equal(volumeLevel(1),5);
 });

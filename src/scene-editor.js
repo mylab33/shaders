@@ -5,6 +5,11 @@ import {sampleMotion, advanceSceneLoop} from './scene-motion.js?v=scene-loop1';
 
 const $ = id => document.getElementById(id);
 const degrees = ['X', 'Y', 'Z'];
+const MOTION_STEP = 6;
+
+// Slider levels 1–10 map to the existing audio gain range (5 is unity).
+export const volumeLevel = gain => Math.max(1, Math.min(10, Math.round(gain * 5)));
+export const volumeGain = level => level / 5;
 
 // Fullscreen forces passenger mode without changing the user's checkbox choice.
 export function createSceneViewMode(apply, initiallyPassenger = false, onFullscreenChange = ()=>{}) {
@@ -111,8 +116,16 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, alphabetArch
 
   function objectInput(name) { return form.elements.namedItem(name); }
 
+  function wireVolume(slider, output) {
+    const update = () => { output.value = slider.value; };
+    slider.addEventListener('input', update);
+    return gain => { slider.value = volumeLevel(gain); update(); };
+  }
+  const syncObjectVolume = wireVolume(objectInput('soundVolume'), $('scene-sound-volume-value'));
+  const syncGlobalVolume = wireVolume($('scene-global-sound-volume'), $('scene-global-volume-value'));
+
   function setStep(step) {
-    editingStep = Math.max(1, Math.min(5, step));
+    editingStep = Math.max(1, Math.min(MOTION_STEP, step));
     for (const button of inspector.querySelectorAll('[data-scene-step]')) {
       const active = Number(button.dataset.sceneStep) === editingStep;
       if (active) button.setAttribute('aria-current', 'step');
@@ -121,7 +134,7 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, alphabetArch
     for (const section of inspector.querySelectorAll('[data-scene-panel]'))
       section.hidden = Number(section.dataset.scenePanel) !== editingStep;
     $('scene-step-prev').disabled = editingStep === 1;
-    $('scene-step-next').disabled = editingStep === 5;
+    $('scene-step-next').disabled = editingStep === MOTION_STEP;
   }
   for (const button of inspector.querySelectorAll('[data-scene-step]'))
     button.onclick = () => setStep(Number(button.dataset.sceneStep));
@@ -187,7 +200,7 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, alphabetArch
   }
   function selectKey(object, seconds) {
     if (playing || busy) return;
-    select(object.id, 5);
+    select(object.id, MOTION_STEP);
     time = seconds;
     preview.setEditable(time === 0);
     syncTime();
@@ -200,7 +213,7 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, alphabetArch
     button.className = className;
     button.textContent = object.name;
     button.setAttribute('aria-pressed', String(object.id === selected));
-    button.onclick = () => select(object.id, className === 'scene-clip' ? 5 : 1);
+    button.onclick = () => select(object.id, className === 'scene-clip' ? MOTION_STEP : 1);
     return button;
   }
 
@@ -216,7 +229,7 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, alphabetArch
     list.disabled = project.objects.length === 0;
     $('scene-empty').hidden = Boolean(selected);
     $('scene-empty').textContent = project.objects.length ? 'Choose an object to edit it.' :
-      'Add an object to choose its shape, text, animation and movement.';
+      'Add an object to choose its shape, text, animation, sound and movement.';
     timeline.replaceChildren(...project.objects.map(object => {
       const row = document.createElement('div');
       row.className = 'scene-track';
@@ -274,7 +287,7 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, alphabetArch
       $('scene-sound-options').hidden = !attached;
       $('scene-sound-attach').textContent = attached ? 'Replace sound…' : 'Attach sound…';
       $('scene-sound-remove').hidden = !attached;
-      objectInput('soundVolume').value = attached?.volume ?? 1;
+      syncObjectVolume(attached?.volume ?? 1);
       objectInput('soundVolume').disabled = !attached;
       objectInput('soundLoop').checked = attached?.loop ?? true;
       objectInput('soundLoop').disabled = !attached;
@@ -294,7 +307,7 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, alphabetArch
     $('scene-global-sound-attach').textContent = global ? 'Replace global sound…' : 'Attach global sound…';
     $('scene-global-sound-options').hidden = !global;
     $('scene-global-sound-remove').hidden = !global;
-    $('scene-global-sound-volume').value = global?.volume ?? 1;
+    syncGlobalVolume(global?.volume ?? 1);
     $('scene-global-sound-volume').disabled = !global;
     $('scene-global-sound-loop').checked = global?.loop ?? true;
     $('scene-global-sound-loop').disabled = !global;
@@ -530,7 +543,7 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, alphabetArch
       return {animation:{type:objectInput('animation').value, amplitude:objectInput('amplitude').valueAsNumber,
         speed:objectInput('frequency').valueAsNumber, direction:objectInput('direction').value}};
     if (object.sound && ['soundVolume','soundLoop'].includes(name))
-      return {sound:{...object.sound, volume:objectInput('soundVolume').valueAsNumber,
+      return {sound:{...object.sound, volume:name === 'soundVolume' ? volumeGain(objectInput('soundVolume').valueAsNumber) : object.sound.volume,
         loop:objectInput('soundLoop').checked}};
   }
 
@@ -600,11 +613,11 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, alphabetArch
     if (object && Number.isFinite(seconds)) await changeObject(object.id, {keyframes:object.keyframes.filter(k => k.time !== seconds)}, files, project.assets, seconds);
   });
 
-  function readSceneSettings() {
+  function readSceneSettings(volumeChanged = false) {
     const settings = {title:$('scene-title').value.trim(), duration:$('scene-duration').valueAsNumber,
       viewer:degrees.map((_, index) => readNumber($('scene-view-' + index)))};
     if (project.globalSound) settings.globalSound = {...project.globalSound,
-      volume:$('scene-global-sound-volume').valueAsNumber, loop:$('scene-global-sound-loop').checked};
+      volume:volumeChanged ? volumeGain($('scene-global-sound-volume').valueAsNumber) : project.globalSound.volume, loop:$('scene-global-sound-loop').checked};
     return settings;
   }
 
@@ -623,7 +636,7 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, alphabetArch
   const settingsForm = $('scene-settings');
   settingsForm.onchange = event => {
     if (busy || event.target.type === 'file' || !settingsForm.checkValidity()) return;
-    void applySceneSettings(readSceneSettings()).then(() => report('Scene settings saved.')).catch(reportError);
+    void applySceneSettings(readSceneSettings(event.target.id === 'scene-global-sound-volume')).then(() => report('Scene settings saved.')).catch(reportError);
   };
   settingsForm.onsubmit = event => {
     event.preventDefault();

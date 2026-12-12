@@ -5,7 +5,7 @@
 <title>ShaderLab · Material Studio</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="./style.css?v=scene-signed-input1">
+<link rel="stylesheet" href="./style.css?v=scene-sound-section1">
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.181.2/build/three.module.js",
 "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.181.2/examples/jsm/",
@@ -133,9 +133,9 @@
 <p class="scene-hint" id="scene-global-sound-name">No global sound</p>
 <button id="scene-global-sound-attach" type="button" data-file-input="scene-global-sound-import">Attach global sound…</button>
 <input id="scene-global-sound-import" type="file" hidden>
-<div id="scene-global-sound-options" class="scene-fields" hidden>
-<label>Volume <input id="scene-global-sound-volume" type="number" min="0" max="2" step="any" required disabled></label>
-<label class="check"><input id="scene-global-sound-loop" type="checkbox" disabled> Loop</label>
+<div id="scene-global-sound-options" class="scene-sound-options" hidden>
+<label class="scene-volume-control"><span>Volume <output id="scene-global-volume-value" for="scene-global-sound-volume">5</output></span><input id="scene-global-sound-volume" type="range" min="1" max="10" step="1" value="5" disabled></label>
+<label class="check"><input id="scene-global-sound-loop" type="checkbox" checked disabled> Loop</label>
 </div>
 <button id="scene-global-sound-remove" type="button" hidden>Remove global sound</button>
 </fieldset>
@@ -154,14 +154,15 @@
 <div class="scene-object-picker">
 <label>Selected object <select id="scene-objects"></select></label>
 </div>
-<p id="scene-empty" class="scene-hint">Add an object to choose its shape, text, animation and movement.</p>
+<p id="scene-empty" class="scene-hint">Add an object to choose its shape, text, animation, sound and movement.</p>
 <section id="scene-object" hidden>
 <nav id="scene-steps" aria-label="Object editing steps">
 <button type="button" data-scene-step="1"><span>1</span>Name</button>
 <button type="button" data-scene-step="2"><span>2</span>Shape</button>
 <button type="button" data-scene-step="3"><span>3</span>Text</button>
 <button type="button" data-scene-step="4"><span>4</span>Animation</button>
-<button type="button" data-scene-step="5"><span>5</span>Motion</button>
+<button type="button" data-scene-step="5"><span>5</span>Sound</button>
+<button type="button" data-scene-step="6"><span>6</span>Motion</button>
 </nav>
 <form class="scene-object-form" id="scene-object-form" novalidate>
 <section class="scene-step-panel" data-scene-panel="1">
@@ -175,7 +176,7 @@
 <div id="scene-dimensions"></div>
 <label>Color <input name="color" type="color"></label>
 </div>
-<p data-scene-type="model" class="scene-hint">Imported objects have their own geometry. Adjust their scale in step 5.</p>
+<p data-scene-type="model" class="scene-hint">Imported objects have their own geometry. Adjust their scale in step 6.</p>
 </section>
 <section class="scene-step-panel" data-scene-panel="3" hidden>
 <h2>3 · Text &amp; alphabet</h2>
@@ -189,7 +190,7 @@
 </div>
 </section>
 <section class="scene-step-panel" data-scene-panel="4" hidden>
-<h2>4 · Intrinsic animation &amp; sound</h2>
+<h2>4 · Intrinsic animation</h2>
 <label>Animation <select name="animation"><option value="static">Static</option><option value="bounce">Bounce</option><option value="dance">Dance</option><option value="flow">Flow</option></select></label>
 <div id="scene-animation-options" class="scene-fields" hidden>
 <label>Amplitude <input name="amplitude" type="number" min="0" max="10" step="any"></label>
@@ -197,21 +198,24 @@
 <label id="scene-animation-direction">Direction <select name="direction"><option value="x">X</option><option value="y">Y</option><option value="z">Z</option></select></label>
 </div>
 <label data-scene-type="shape">Text entrance (s) <input name="enter" type="number" min="0" max="10" step="any" required></label>
+</section>
+<section class="scene-step-panel" data-scene-panel="5" hidden>
+<h2>5 · Sound</h2>
 <fieldset class="scene-section" id="scene-attached-audio" data-scene-types="shape model">
 <legend>Local spatial sound</legend>
 <p id="scene-sound-name" class="scene-hint">No sound attached</p>
 <button id="scene-sound-attach" type="button" data-file-input="scene-sound-import">Attach sound…</button>
 <input id="scene-sound-import" type="file" hidden>
-<div id="scene-sound-options" class="scene-fields" hidden>
-<label>Volume <input name="soundVolume" type="number" min="0" max="2" step="any" required></label>
-<label class="check"><input name="soundLoop" type="checkbox"> Loop</label>
+<div id="scene-sound-options" class="scene-sound-options" hidden>
+<label class="scene-volume-control"><span>Volume <output id="scene-sound-volume-value" for="scene-sound-volume">5</output></span><input id="scene-sound-volume" name="soundVolume" type="range" min="1" max="10" step="1" value="5"></label>
+<label class="check"><input name="soundLoop" type="checkbox" checked> Loop</label>
 <p class="scene-hint">With Loop off, sound plays once when the object comes within 4 m of the viewer.</p>
 </div>
 <button id="scene-sound-remove" type="button" hidden>Remove sound</button>
 </fieldset>
 </section>
-<section class="scene-step-panel" data-scene-panel="5" hidden>
-<h2>5 · Timeline movement</h2>
+<section class="scene-step-panel" data-scene-panel="6" hidden>
+<h2>6 · Timeline movement</h2>
 <div class="scene-fields">
 <label>Start (s) <input name="start" type="number" min="0" step="any" required></label>
 <label>End (s) <input name="end" type="number" min="0" step="any" placeholder="Until end"></label>
@@ -223,7 +227,7 @@
 <button id="scene-step-next" type="button" class="scene-primary">Next</button>
 </div>
 </form>
-<div id="scene-motion-panel" data-scene-panel="5" hidden>
+<div id="scene-motion-panel" data-scene-panel="6" hidden>
 <fieldset class="scene-section" id="scene-motion"><legend>Motion keyframes</legend>
 <p class="scene-hint">Choose a time and edit position, rotation or interpolation to create or update a keyframe automatically.</p>
 <div class="scene-fields">
@@ -278,4 +282,4 @@
 <div id="scene-tracks" class="scene-tracks"></div>
 </section>
 </section></main>
-<script type="module" src="./src/main.js?v=scene-spatial-audio1"></script></body></html>
+<script type="module" src="./src/main.js?v=scene-sound-section1"></script></body></html>

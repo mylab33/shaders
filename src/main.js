@@ -1,4 +1,4 @@
-import {createFullscreenController} from './preview-fullscreen.js';
+import {createFullscreenController} from './preview-fullscreen.js?v=scene-user-view1';
 import {temporalSettings,restoreTemporalSettings,advanceTime,temporalSample,temporalContract} from './temporal.js?v=speed1';
 import {convertShader} from './import-shader.js';
 
@@ -7,7 +7,7 @@ import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {DEFAULT_SETTINGS,NEUTRAL_MATERIAL,characters,glyphId} from './format.js?v=edges1';
 import {FONT_OPTIONS,loadFont,parseFont,buildGeometry,buildPreviewEdges} from './geometry.js?v=edges1';
 import {buildAlphabetArchive,exportPackage,readFontFile,readMaterialFile} from './package.js?v=import-formats1';
-import {initSceneEditor} from './scene-editor.js?v=scene-loop1';
+import {initSceneEditor} from './scene-editor.js?v=scene-user-view1';
 import {initAI} from './ai.js?v=scenes2';
 import {initPhotoEditor,isPhotoFile} from './photo-editor.js?v=local-files1';
 import {outlineFont} from './photo-glyphs.js?v=photo2';
@@ -360,9 +360,11 @@ function updateSpeedLabel(){
  $('speed-value').textContent=settings.speed+'×';
 }
 document.addEventListener('visibilitychange',()=>{previous=performance.now();});
+let sceneEditor, editingScene=false;
 const fullscreen = createFullscreenController({
  canvas, container:$('preview'), document, orientation:screen.orientation,
- mobile:navigator.userAgentData?.mobile === true || window.matchMedia('(pointer: coarse)').matches
+ mobile:navigator.userAgentData?.mobile === true || window.matchMedia('(pointer: coarse)').matches,
+ onChange:value=>sceneEditor?.setFullscreen(value && editingScene)
 });
 const MAX_TAP_DISTANCE=24,MAX_TAP_INTERVAL=350;
 let contact,previousTap,lastTouchEnd=-Infinity;
@@ -401,7 +403,6 @@ canvas.addEventListener('keydown',event=>{
 document.addEventListener('keydown',event=>{
  if(event.key==='Escape')fullscreen.closeExpanded();
 });
-let sceneEditor, editingScene=false;
 function frame(now){
  const dt=document.hidden?0:Math.max(0,(now-previous)/1000);previous=now;
  if(!editingScene&&settings.speed>0){
@@ -601,6 +602,7 @@ function setWorkspace(value){
  editingScene=value;
  orbit.enabled=!editingScene;
  sceneEditor.setActive(editingScene);
+ sceneEditor.setFullscreen(editingScene && fullscreen.isActive());
  for(const id of ['scene-editor','scene-controls','scene-timeline'])$(id).hidden=!editingScene;
  for(const id of ['material-editor','material-preview-header','material-preview-foot'])$(id).hidden=editingScene;
  $('workspace-material').setAttribute('aria-pressed',String(!editingScene));

@@ -1,3 +1,9 @@
+// Scene playback always wraps while preserving elapsed time past the boundary.
+export function advanceSceneLoop(time, delta, duration) {
+  const total = time + Math.max(0, delta);
+  return {time:total % duration, wrapped:total >= duration};
+}
+
 // Timeline motion is independent of the procedural animation in the object's local frame.
 export function sampleMotion(object, time) {
   const frames = object.keyframes ?? [];

@@ -1,3 +1,4 @@
+import {createFullscreenController} from './preview-fullscreen.js';
 import {temporalSettings,restoreTemporalSettings,advanceTime,temporalSample,temporalContract} from './temporal.js?v=speed1';
 import {convertShader} from './import-shader.js';
 
@@ -6,7 +7,7 @@ import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {DEFAULT_SETTINGS,NEUTRAL_MATERIAL,characters,glyphId} from './format.js?v=edges1';
 import {FONT_OPTIONS,loadFont,parseFont,buildGeometry,buildPreviewEdges} from './geometry.js?v=edges1';
 import {buildAlphabetArchive,exportPackage,readFontFile,readMaterialFile} from './package.js?v=import-formats1';
-import {initSceneEditor} from './scene-editor.js?v=scene-audio1';
+import {initSceneEditor} from './scene-editor.js?v=scene-loop1';
 import {initAI} from './ai.js?v=scenes2';
 import {initPhotoEditor,isPhotoFile} from './photo-editor.js?v=local-files1';
 import {outlineFont} from './photo-glyphs.js?v=photo2';
@@ -359,29 +360,10 @@ function updateSpeedLabel(){
  $('speed-value').textContent=settings.speed+'×';
 }
 document.addEventListener('visibilitychange',()=>{previous=performance.now();});
-let expandedPreview=false,fullscreenPending=false;
-const outsidePreview=[document.querySelector('header'),document.querySelector('.editor')];
-function setExpandedPreview(expanded){
- expandedPreview=expanded;
- document.body.classList.toggle('preview-expanded',expanded);
- for(const element of outsidePreview)element.inert=expanded;
- canvas.focus({preventScroll:true});
-}
-async function toggleFullscreen(){
- if(fullscreenPending)return;
- if(expandedPreview){setExpandedPreview(false);return;}
- fullscreenPending=true;
- try{
-  if(document.fullscreenElement===canvas){await document.exitFullscreen();return;}
-  if(document.fullscreenEnabled&&canvas.requestFullscreen){
-   try{await canvas.requestFullscreen();return;}catch{}
-  }
-  setExpandedPreview(true);
- }finally{
-  fullscreenPending=false;
- }
-}
-
+const fullscreen = createFullscreenController({
+ canvas, container:$('preview'), document, orientation:screen.orientation,
+ mobile:navigator.userAgentData?.mobile === true || window.matchMedia('(pointer: coarse)').matches
+});
 const MAX_TAP_DISTANCE=24,MAX_TAP_INTERVAL=350;
 let contact,previousTap,lastTouchEnd=-Infinity;
 const tapDistance=(first,second)=>Math.hypot(first.clientX-second.clientX,first.clientY-second.clientY);
@@ -407,17 +389,17 @@ canvas.addEventListener('pointerup',event=>{
  if(previousTap&&event.timeStamp-previousTap.timeStamp<=MAX_TAP_INTERVAL&&
     tapDistance(previousTap,event)<=MAX_TAP_DISTANCE){
   previousTap=undefined;
-  toggleFullscreen();
+  fullscreen.toggle();
  }else previousTap=event;
 });
 canvas.addEventListener('dblclick',event=>{
- if(event.timeStamp-lastTouchEnd>MAX_TAP_INTERVAL)toggleFullscreen();
+ if(event.timeStamp-lastTouchEnd>MAX_TAP_INTERVAL)fullscreen.toggle();
 });
 canvas.addEventListener('keydown',event=>{
- if(event.key==='Enter'&&!event.repeat){event.preventDefault();toggleFullscreen();}
+ if(event.key==='Enter'&&!event.repeat){event.preventDefault();fullscreen.toggle();}
 });
 document.addEventListener('keydown',event=>{
- if(event.key==='Escape'&&expandedPreview)setExpandedPreview(false);
+ if(event.key==='Escape')fullscreen.closeExpanded();
 });
 let sceneEditor, editingScene=false;
 function frame(now){

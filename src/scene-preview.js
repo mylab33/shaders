@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import {sampleMotion, sampleAnimation} from './scene-motion.js';
+import {sampleMotion, sampleAnimation} from './scene-motion.js?v=scene-loop1';
+import {canvasPointer} from './preview-fullscreen.js';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {TransformControls} from 'three/addons/controls/TransformControls.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
@@ -102,24 +103,26 @@ export function createScenePreview({canvas, checkShader, makeMaterial, onSelect,
   });
   canvas.addEventListener('pointerdown', event => {
     if (!active || event.button !== 0) return;
-    start = {id:event.pointerId, x:event.clientX, y:event.clientY, gizmo:Boolean(transform.axis)};
+    const point = canvasPointer(canvas, event);
+    start = {id:event.pointerId, ...point, gizmo:Boolean(transform.axis)};
     if (passenger) canvas.setPointerCapture(event.pointerId);
   });
   canvas.addEventListener('pointermove', event => {
     if (!passenger || start?.id !== event.pointerId) return;
-    camera.rotation.y -= (event.clientX - start.x) * .004;
-    camera.rotation.x = THREE.MathUtils.clamp(camera.rotation.x - (event.clientY - start.y) * .004, -1.5, 1.5);
-    start.x = event.clientX;
-    start.y = event.clientY;
+    const point = canvasPointer(canvas, event);
+    camera.rotation.y -= (point.x - start.x) * .004;
+    camera.rotation.x = THREE.MathUtils.clamp(camera.rotation.x - (point.y - start.y) * .004, -1.5, 1.5);
+    start.x = point.x;
+    start.y = point.y;
   });
   canvas.addEventListener('pointercancel', () => { start = undefined; });
   canvas.addEventListener('pointerup', event => {
     const down = start;
     start = undefined;
-    if (!active || passenger || down?.id !== event.pointerId || down.gizmo ||
-        Math.hypot(event.clientX - down.x, event.clientY - down.y) > 5) return;
-    const box = canvas.getBoundingClientRect();
-    pointer.set((event.clientX - box.left) / box.width * 2 - 1, 1 - (event.clientY - box.top) / box.height * 2);
+    if (!active || passenger || down?.id !== event.pointerId || down.gizmo) return;
+    const point = canvasPointer(canvas, event);
+    if (Math.hypot(point.x - down.x, point.y - down.y) > 5) return;
+    pointer.set(point.x / canvas.clientWidth * 2 - 1, 1 - point.y / canvas.clientHeight * 2);
     ray.setFromCamera(pointer, camera);
     let target = ray.intersectObjects([...entries.values()].map(entry => entry.root).filter(root => root.visible), true)[0]?.object;
     while (target && !target.userData.sceneId) target = target.parent;

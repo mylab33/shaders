@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {keyframePatch} from '../src/scene-editor.js';
+import {keyframePatch,signedNumber} from '../src/scene-editor.js';
 import {newScene,newObject,validateScene,buildSceneArchive,openScene} from '../src/scene-project.js';
 import {createScenePreview} from '../src/scene-preview.js';
 
@@ -34,4 +34,12 @@ test('text can be saved before its alphabet is imported', async () => {
   assert.equal(entry.text,undefined);
   preview.insert(entry);
   preview.remove(object.id);
+});
+
+test('signed text input accepts direct negative and decimal coordinates but rejects incomplete or invalid edits', () => {
+  for (const [value, expected] of [['-10',-10],['−10',-10],['-0.25',-.25],['-0,25',-.25],['+.5',.5],['1e-7',1e-7],['-1000',-1000]])
+    assert.equal(signedNumber(value,1000),expected);
+  for (const value of ['','-','.', 'abc','10m','--10','-1001','Infinity','1,2.3'])
+    assert.ok(Number.isNaN(signedNumber(value,1000)),value);
+  assert.equal(signedNumber('-90',360000),-90);
 });

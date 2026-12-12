@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {sampleMotion, sampleAnimation} from './scene-motion.js';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {TransformControls} from 'three/addons/controls/TransformControls.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
@@ -153,19 +154,35 @@ export function createScenePreview({canvas, checkShader, makeMaterial, onSelect,
   async function build(object, file) {
     const root = new THREE.Group();
     root.userData.sceneId = object.id;
-    const entry = {root, object};
+    const local = new THREE.Group();
+    root.add(local);
+    const entry = {root, local, object};
     try {
-      if (object.type === 'box') {
-        root.add(new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial({color:object.color})));
-      }
-      if (object.type === 'text') {
-        entry.text = new THREE.Group();
-        root.add(entry.text);
-        entry.animate = await buildText(entry.text, object, file);
+      if (object.type === 'shape') {
+        const [w, h, d] = object.dimensions;
+        const geometry = object.shape === 'cylinder'
+          ? new THREE.CylinderGeometry(.5, .5, 1, 48).scale(w, h, d)
+          : new THREE.BoxGeometry(w, h, d);
+        entry.shape = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({color:object.color}));
+        local.add(entry.shape);
+        if (object.text.trim()) {
+          entry.text = new THREE.Group();
+          local.add(entry.text);
+          entry.animate = await buildText(entry.text, object, file);
+          const bounds = new THREE.Box3().setFromObject(entry.text);
+          const size = bounds.getSize(new THREE.Vector3());
+          const center = bounds.getCenter(new THREE.Vector3());
+          const fit = Math.min(w * .85 / Math.max(.001,size.x), h * .85 / Math.max(.001,size.y));
+          // Center the glyphs on the front surface, including the cylindrical tangent.
+          entry.text.children.forEach(glyph => glyph.position.sub(center));
+          entry.text.position.z = d / 2 + size.z * fit / 2 + .005;
+          entry.text.userData.fit = fit;
+          entry.text.scale.setScalar(fit);
+        }
       }
       if (object.type === 'model') {
         const result = await modelLoader().parseAsync(await file.arrayBuffer(), '');
-        root.add(result.scene);
+        local.add(result.scene);
       }
       if (object.type === 'audio') {
         listener ??= new THREE.AudioListener();
@@ -173,7 +190,7 @@ export function createScenePreview({canvas, checkShader, makeMaterial, onSelect,
         const buffer = await listener.context.decodeAudioData(await file.arrayBuffer());
         const sound = new THREE.PositionalAudio(listener);
         sound.setBuffer(buffer);
-        root.add(sound, new THREE.Mesh(new THREE.OctahedronGeometry(.13),
+        local.add(sound, new THREE.Mesh(new THREE.OctahedronGeometry(.13),
           new THREE.MeshBasicMaterial({color:'#f5b77a', wireframe:true})));
         entry.sound = sound;
       }
@@ -190,7 +207,7 @@ export function createScenePreview({canvas, checkShader, makeMaterial, onSelect,
     entry.root.position.fromArray(object.position);
     entry.root.rotation.set(...object.rotation.map(THREE.MathUtils.degToRad));
     entry.root.scale.fromArray(object.scale);
-    if (object.type === 'box') entry.root.children[0].material.color.set(object.color);
+    if (entry.shape) entry.shape.material.color.set(object.color);
     if (entry.sound) entry.sound.setVolume(object.volume);
   }
 
@@ -239,14 +256,23 @@ export function createScenePreview({canvas, checkShader, makeMaterial, onSelect,
     update(object) { apply(entries.get(object.id), object); },
     frame(time, playing, previewTiming, playAudio) {
       if (!passenger && orbit.enabled) orbit.update();
-      for (const {root, object, sound, animate, text} of entries.values()) {
+      for (const {root, local:group, object, sound, animate, text} of entries.values()) {
         const local = time - object.start;
+        if (!dragging) {
+          const pose = previewTiming ? sampleMotion(object, time) : object;
+          root.position.fromArray(pose.position);
+          root.rotation.set(...pose.rotation.map(THREE.MathUtils.degToRad));
+        }
+        const intrinsic = sampleAnimation(object.animation, previewTiming ? local : 0);
+        group.position.fromArray(intrinsic.position);
+        group.rotation.set(...intrinsic.rotation);
+        group.scale.fromArray(intrinsic.scale);
         const visible = local >= 0 && (object.end === null || time <= object.end);
         root.visible = (!previewTiming || visible) && (!sound || !passenger);
         if (animate) {
           animate(time);
           const entrance = previewTiming && object.enter ? THREE.MathUtils.smoothstep(local, 0, object.enter) : 1;
-          text.scale.setScalar(.6 + .4 * entrance);
+          text.scale.setScalar((text.userData.fit ?? 1) * (.6 + .4 * entrance));
         }
         if (sound) {
           const audible = playing && visible && local < sound.buffer.duration;

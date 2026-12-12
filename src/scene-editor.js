@@ -1,8 +1,9 @@
-import {createScenePreview} from './scene-preview.js';
-import {checkAssets, exportScene, newObject, newScene, openScene, validateScene} from './scene-project.js';
+import {createScenePreview} from './scene-preview.js?v=scenes2';
+import {checkAssets, exportScene, newObject, newScene, openScene, validateScene, shapeDimensions} from './scene-project.js?v=scenes2';
+
+import {sampleMotion} from './scene-motion.js';
 
 const $ = id => document.getElementById(id);
-const startText = 'SUBE';
 const degrees = ['X', 'Y', 'Z'];
 
 export function initSceneEditor({canvas, checkShader, makeMaterial, alphabetArchive, ai, restore, save}) {
@@ -68,8 +69,10 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, alphabetArch
       input.type = 'number';
       input.step = 'any';
       input.required = true;
-      if (field === 'scale') input.min = '.001';
+      if (field === 'scale' || field === 'dimensions') input.min = '.001';
+      if (field === 'dimensions') input.max = '1000';
       input.name = field + index;
+      if (field.startsWith('key')) input.id = field + index;
       row.append(input);
       group.append(row);
     });
@@ -78,6 +81,35 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, alphabetArch
   addVector($('scene-object-transform'), 'position', 'Position (m)');
   addVector($('scene-object-transform'), 'rotation', 'Rotation (°)');
   addVector($('scene-object-transform'), 'scale', 'Scale');
+  addVector($('scene-dimensions'), 'dimensions', 'Dimensions (m · width / height / depth)');
+  addVector($('scene-key-transform'), 'keyPosition', 'Position (m)');
+  addVector($('scene-key-transform'), 'keyRotation', 'Rotation (°)');
+
+  function animationOptions() {
+    const type = objectInput('animation').value;
+    $('scene-animation-options').hidden = type === 'static';
+    $('scene-animation-direction').hidden = type !== 'flow';
+  }
+  objectInput('animation').onchange = animationOptions;
+  objectInput('shape').onchange = () => {
+    shapeDimensions(objectInput('shape').value).forEach((v,i) => objectInput('dimensions'+i).value = v);
+  };
+  function loadKey(object, seconds) {
+    const frame = object.keyframes.find(key => key.time === seconds);
+    const pose = frame ?? sampleMotion(object, seconds);
+    $('scene-key-time').value = seconds;
+    $('scene-key-easing').value = frame?.easing ?? 'linear';
+    for (const [field, key] of [['position','keyPosition'],['rotation','keyRotation']])
+      pose[field].forEach((v,i) => $(key+i).value = v);
+  }
+  function selectKey(object, seconds) {
+    if (playing || busy) return;
+    select(object.id);
+    time = seconds;
+    preview.setEditable(time === 0);
+    syncTime();
+    loadKey(object, seconds);
+  }
 
   function rowButton(object, className) {
     const button = document.createElement('button');
@@ -107,33 +139,61 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, alphabetArch
       button.style.width = (length / project.duration * 100) + '%';
       button.title = object.name + ' · ' + object.start + ' s';
       row.append(button);
+      for (const key of object.keyframes) {
+        const marker = document.createElement('button');
+        marker.type = 'button';
+        marker.className = 'scene-key-marker';
+        marker.textContent = '◆';
+        marker.style.left = (key.time / project.duration * 100) + '%';
+        marker.title = object.name + ' · ' + key.time + ' s';
+        marker.setAttribute('aria-label', marker.title + ' keyframe');
+        marker.onclick = () => selectKey(object, key.time);
+        row.append(marker);
+      }
       return row;
     }));
     const object = project.objects.find(item => item.id === selected);
     inspector.hidden = !object;
     if (object) {
-      for (const name of ['name', 'text', 'color', 'volume', 'start', 'end', 'enter']) {
+      for (const name of ['name', 'text', 'color', 'volume', 'start', 'end', 'enter', 'shape']) {
         if (object[name] !== undefined) objectInput(name).value = object[name] ?? '';
       }
       for (const name of ['position', 'scale', 'rotation'])
         object[name].forEach((value, index) => { objectInput(name + index).value = value; });
-      for (const group of form.querySelectorAll('[data-scene-type]')) {
-        group.hidden = group.dataset.sceneType !== object.type;
+      for (const group of form.querySelectorAll('[data-scene-type],[data-scene-types]')) {
+        group.hidden = !(group.dataset.sceneTypes ?? group.dataset.sceneType).split(' ').includes(object.type);
         for (const field of group.querySelectorAll('input,select')) field.disabled = group.hidden;
       }
       const assetSelector = objectInput('asset');
-      const type = object.type === 'text' ? 'alphabet' : object.type;
+      const type = object.type === 'shape' ? 'alphabet' : object.type;
       assetSelector.replaceChildren(...project.assets.filter(asset => asset.type === type)
         .map(asset => new Option(asset.name, asset.id)));
+      if (object.type === 'shape') {
+        assetSelector.prepend(new Option('No alphabet', ''));
+        object.dimensions.forEach((v,i) => objectInput('dimensions'+i).value = v);
+      }
       assetSelector.value = object.asset ?? '';
-      $('scene-object-asset').hidden = !object.asset;
+      $('scene-object-asset').hidden = object.type !== 'shape' && !object.asset;
+      objectInput('animation').value = object.animation.type;
+      objectInput('amplitude').value = object.animation.amplitude;
+      objectInput('frequency').value = object.animation.speed;
+      objectInput('direction').value = object.animation.direction;
+      animationOptions();
+      $('scene-key-time').max = project.duration;
+      $('scene-key-list').replaceChildren(...object.keyframes.map(key => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = key.time + ' s · ' + key.easing;
+        button.onclick = () => selectKey(object, key.time);
+        return button;
+      }));
+      loadKey(object, Math.min(project.duration, time));
     }
     const library = $('scene-alphabets');
     const prior = library.value;
     library.replaceChildren(...project.assets.filter(asset => asset.type === 'alphabet')
       .map(asset => new Option(asset.name, asset.id)));
     if ([...library.options].some(option => option.value === prior)) library.value = prior;
-    $('scene-add-text').disabled = !library.options.length;
     project.viewer.forEach((value, index) => { $('scene-view-' + index).value = value; });
     syncTime();
   }
@@ -147,7 +207,7 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, alphabetArch
 
   function pause() {
     playing = false;
-    preview.setEditable(true);
+    preview.setEditable(time === 0);
     preview.stopAudio();
     syncTime();
   }
@@ -194,6 +254,7 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, alphabetArch
     selected = undefined;
     preview.select(undefined);
     time = 0;
+    preview.setEditable(true);
     if (passenger.checked) preview.setPassenger(true, next.viewer);
     if (persist) commit(next, nextFiles);
     else { project = next; files = nextFiles; sync(); }
@@ -214,7 +275,7 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, alphabetArch
     const prior = project.objects.find(item => item.id === id);
     const next = validateScene({...project, objects:project.objects.map(item => item.id === id ? {...item, ...patch} : item)});
     const updated = next.objects.find(item => item.id === id);
-    if (prior.asset !== updated.asset || prior.text !== updated.text) {
+    if (prior.asset !== updated.asset || prior.text !== updated.text || prior.shape !== updated.shape || String(prior.dimensions) !== String(updated.dimensions)) {
       preview.insert(await preview.build(updated, files.get(updated.asset)));
     } else {
       preview.update(updated);
@@ -271,19 +332,12 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, alphabetArch
     await exportScene(project, files);
     report('Scene exported.');
   });
-  $('scene-add-box').onclick = () => run(() => addObjects([newObject('box', {color:'#719e9a'})]));
-  $('scene-add-text').onclick = () => run(async () => {
-    const asset = $('scene-alphabets').value;
-    const alphabet = await preview.getAlphabet(files.get(asset));
-    const glyphs = new Set(alphabet.manifest.glyphs.map(glyph => glyph.character));
-    const text = [...startText].every(char => glyphs.has(char)) ? startText : alphabet.manifest.glyphs[0].character;
-    await addObjects([newObject('text', {asset, text, name:text, enter:.25})]);
-  });
+  $('scene-add-object').onclick = () => run(() => addObjects([newObject('shape', {...($('scene-alphabets').value ? {asset:$('scene-alphabets').value} : {})})]));
   $('scene-delete').onclick = () => run(async () => {
     const id = selected;
     const current = project.objects.find(object => object.id === id);
     const objects = project.objects.filter(object => object.id !== id);
-    const unused = current.type !== 'text' && current.asset && !objects.some(object => object.asset === current.asset);
+    const unused = current.type !== 'shape' && current.asset && !objects.some(object => object.asset === current.asset);
     const nextFiles = new Map(files);
     const assets = unused ? project.assets.filter(asset => asset.id !== current.asset) : project.assets;
     if (unused) nextFiles.delete(current.asset);
@@ -311,16 +365,50 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, alphabetArch
         end:objectInput('end').value ? objectInput('end').valueAsNumber : null};
       for (const name of ['position', 'scale', 'rotation'])
         patch[name] = degrees.map((_, index) => objectInput(name + index).valueAsNumber);
-      if (object.type === 'box') patch.color = objectInput('color').value;
-      if (object.asset) patch.asset = objectInput('asset').value;
-      if (object.type === 'text') {
+      if (object.type === 'shape') {
+        patch.color = objectInput('color').value;
+        patch.shape = objectInput('shape').value;
+        patch.dimensions = degrees.map((_, i) => objectInput('dimensions'+i).valueAsNumber);
+        patch.asset = objectInput('asset').value || undefined;
+      }
+      if (object.asset && object.type !== 'shape') patch.asset = objectInput('asset').value;
+      if (object.type === 'shape') {
         patch.text = objectInput('text').value.normalize('NFC');
         patch.enter = objectInput('enter').valueAsNumber;
       }
       if (object.type === 'audio') patch.volume = objectInput('volume').valueAsNumber;
+      patch.animation = {type:objectInput('animation').value, amplitude:objectInput('amplitude').valueAsNumber,
+        speed:objectInput('frequency').valueAsNumber, direction:objectInput('direction').value};
       await changeObject(id, patch);
     });
   };
+
+  const currentObject = () => project.objects.find(item => item.id === selected);
+  $('scene-key-playhead').onclick = () => {
+    if (currentObject()) loadKey(currentObject(), Math.min(project.duration, Math.round(time * 100) / 100));
+  };
+  $('scene-key-time').onchange = () => {
+    if (currentObject() && $('scene-key-time').checkValidity()) loadKey(currentObject(), $('scene-key-time').valueAsNumber);
+  };
+  $('scene-key-save').onclick = () => run(async () => {
+    const object = currentObject();
+    if (!object) return;
+    const seconds = $('scene-key-time').valueAsNumber;
+    const key = {time:seconds, easing:$('scene-key-easing').value,
+      position:degrees.map((_, i) => $('keyPosition'+i).valueAsNumber),
+      rotation:degrees.map((_, i) => $('keyRotation'+i).valueAsNumber)};
+    await changeObject(object.id, {keyframes:[...object.keyframes.filter(k => k.time !== seconds), key],
+      ...(seconds === 0 ? {position:key.position, rotation:key.rotation} : {})});
+    time = seconds;
+    syncTime();
+    loadKey(currentObject(), seconds);
+    preview.setEditable(time === 0);
+    report('Keyframe saved.');
+  });
+  $('scene-key-remove').onclick = () => run(async () => {
+    const object = currentObject();
+    if (object) await changeObject(object.id, {keyframes:object.keyframes.filter(k => k.time !== $('scene-key-time').valueAsNumber)});
+  });
 
   $('scene-settings').onsubmit = event => {
     event.preventDefault();
@@ -351,7 +439,9 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, alphabetArch
   $('scene-time').oninput = event => {
     preview.stopAudio();
     time = event.target.valueAsNumber;
+    preview.setEditable(!playing && time === 0);
     syncTime();
+    if (!playing && currentObject()) loadKey(currentObject(), Math.min(project.duration, Math.round(time * 100) / 100));
   };
 
   $('scene-ask').onclick = async () => {
@@ -366,7 +456,7 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, alphabetArch
       const patch = await ai.suggestSceneEdit(object, direction, state.duration);
       if (!patch || project !== state || selected !== object.id) { report(''); return; }
       const allowed = ['name', 'position', 'rotation', 'scale', 'start', 'end',
-        ...({text:['text', 'enter'], box:['color'], audio:['volume'], model:[]}[object.type])];
+        ...({shape:['color','text','enter','shape','dimensions'], audio:['volume'], model:[]}[object.type])];
       const entries = Object.entries(patch);
       if (!entries.length || entries.some(([name]) => !allowed.includes(name))) throw Error('The proposed edit uses unsupported fields.');
       validateScene({...state, objects:state.objects.map(item => item.id === object.id ? {...item, ...patch} : item)});

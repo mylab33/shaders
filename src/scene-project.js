@@ -2,20 +2,30 @@ import JSZip from 'jszip';
 import {download, readZip} from './package.js?v=import-formats1';
 
 export const ASSET_TYPES = {alphabet:'zip', model:'glb', audio:'audio'};
-const OBJECT_TYPES = ['box', 'text', 'model', 'audio'];
+const OBJECT_TYPES = ['shape', 'model', 'audio'];
 const MAX_ASSET_BYTES = 64 * 1024 * 1024;
 const MAX_PROJECT_BYTES = 192 * 1024 * 1024;
 const idPattern = /^[a-z0-9-]{1,80}$/;
 
 export function newScene() {
-  return {format:'shaderlab-scene', version:1, units:'meters', coordinateSystem:'glTF Y-up',
+  return {format:'shaderlab-scene', version:2, units:'meters', coordinateSystem:'glTF Y-up',
     title:'Untitled scene', duration:10, viewer:[0, 1.65, 3], assets:[], objects:[]};
 }
 
+export const SHAPES = ['square', 'rectangle', 'cylinder'];
+export const ANIMATIONS = ['static', 'bounce', 'dance', 'flow'];
+export function shapeDimensions(shape) {
+  return shape === 'rectangle' ? [2, 1, 1] : shape === 'cylinder' ? [1, 2, 1] : [1, 1, 1];
+}
+export function defaultAnimation() {
+  return {type:'static', amplitude:.25, speed:1, direction:'x'};
+}
 export function newObject(type, fields = {}) {
-  const name = {box:'Box', text:'Text', model:'Model', audio:'Sound'}[type];
+  const name = {shape:'Object', model:'Model', audio:'Sound'}[type];
   return {id:crypto.randomUUID(), type, name, position:[0, 1, 0], rotation:[0, 0, 0],
-    scale:[1, 1, 1], start:0, end:null, ...fields};
+    scale:[1, 1, 1], start:0, end:null,
+    ...(type === 'shape' ? {shape:fields.shape ?? 'square', dimensions:shapeDimensions(fields.shape ?? 'square'), color:'#719e9a', text:'', enter:0} : {}),
+    animation:defaultAnimation(), keyframes:[], ...fields};
 }
 
 function number(value, min, max) {
@@ -39,7 +49,7 @@ export function assetPath({id, type}) {
 }
 
 export function validateScene(scene) {
-  if (scene?.format !== 'shaderlab-scene' || scene.version !== 1 ||
+  if (scene?.format !== 'shaderlab-scene' || scene.version !== 2 ||
       scene.units !== 'meters' || scene.coordinateSystem !== 'glTF Y-up' ||
       !Array.isArray(scene.assets) || scene.assets.length > 80 ||
       !Array.isArray(scene.objects) || scene.objects.length > 200) throw Error('Unsupported scene manifest.');
@@ -62,19 +72,39 @@ export function validateScene(scene) {
     const end = item.end === null ? null : number(item.end, start, duration);
     const object = {id, type, name:string(name, 100), position:vector(item.position, -1000, 1000),
       rotation:vector(item.rotation, -360000, 360000), scale:vector(item.scale, .001, 1000), start, end};
-    if (type === 'box') {
-      if (typeof color !== 'string' || !/^#[0-9a-f]{6}$/i.test(color)) throw Error('Invalid box color.');
+    if (type === 'shape') {
+      if (typeof color !== 'string' || !/^#[0-9a-f]{6}$/i.test(color)) throw Error('Invalid shape color.');
       object.color = color;
+      object.shape = item.shape;
+      if (!SHAPES.includes(object.shape)) throw Error('Invalid object shape.');
+      object.dimensions = vector(item.dimensions, .001, 1000);
+      object.text = text;
+      if (typeof object.text !== 'string' || object.text.length > 120) throw Error('Invalid object text.');
+      object.enter = number(enter, 0, 10);
+      if (asset !== undefined && asset !== '') {
+        if (assetTypes.get(asset) !== 'alphabet') throw Error('Missing alphabet for ' + name + '.');
+        object.asset = asset;
+      }
+      if (object.text.trim() && !object.asset) throw Error('Choose an alphabet for the object text.');
     } else {
-      const assetType = type === 'text' ? 'alphabet' : type;
+      const assetType = type;
       if (assetTypes.get(asset) !== assetType) throw Error('Missing asset for ' + name + '.');
       object.asset = asset;
     }
-    if (type === 'text') {
-      object.text = string(text, 120);
-      object.enter = number(enter, 0, 10);
-    }
     if (type === 'audio') object.volume = number(volume, 0, 2);
+    const animation = item.animation;
+    if (!animation || !ANIMATIONS.includes(animation.type) || !['x','y','z'].includes(animation.direction)) throw Error('Invalid intrinsic animation.');
+    object.animation = {type:animation.type, amplitude:number(animation.amplitude, 0, 10),
+      speed:number(animation.speed, 0, 20), direction:animation.direction};
+    const keyframes = item.keyframes;
+    if (!Array.isArray(keyframes) || keyframes.length > 200) throw Error('Invalid motion keyframes.');
+    object.keyframes = keyframes.map(frame => {
+      if (!['linear','ease','hold'].includes(frame.easing)) throw Error('Invalid keyframe interpolation.');
+      return {time:number(frame.time, 0, duration), position:vector(frame.position, -1000, 1000),
+        rotation:vector(frame.rotation, -360000, 360000), easing:frame.easing};
+    }).sort((a, b) => a.time - b.time);
+    if (object.keyframes.some((frame, index, frames) => index && frame.time === frames[index-1].time))
+      throw Error('Duplicate motion keyframe time.');
     return object;
   });
   return {...newScene(), title:string(scene.title, 100), duration,

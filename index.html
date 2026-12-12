@@ -5,7 +5,7 @@
 <title>ShaderLab · Material Studio</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="./style.css?v=local-files1">
+<link rel="stylesheet" href="./style.css?v=scenes2">
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.181.2/build/three.module.js",
 "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.181.2/examples/jsm/",
@@ -138,30 +138,52 @@
 <button id="scene-current-alphabet" type="button">Use current alphabet</button>
 <label>Alphabet <select id="scene-alphabets"></select></label>
 <div class="toolbar scene-asset-actions">
-<button id="scene-add-text" type="button">Add text</button>
 <button id="scene-remove-alphabet" type="button">Remove alphabet</button>
 </div>
 <button type="button" data-file-input="scene-model-import">Add 3D model (GLB)…</button><input id="scene-model-import" type="file" hidden>
 <button type="button" data-file-input="scene-audio-import">Add spatial sound…</button><input id="scene-audio-import" type="file" hidden>
-<button id="scene-add-box" type="button">Add box</button>
+<button id="scene-add-object" type="button">Add object</button>
 </details>
 <div><h2>Objects</h2><div id="scene-objects" class="scene-objects"></div></div>
 <section id="scene-object" hidden>
 <h2>Selected object</h2>
 <form class="scene-object-form" id="scene-object-form">
 <label>Name <input name="name" required maxlength="100"></label>
-<label id="scene-object-asset">Asset <select name="asset"></select></label>
-<label data-scene-type="text">Text <input name="text" maxlength="120" required></label>
-<label data-scene-type="text">Entrance time (s) <input name="enter" type="number" min="0" max="10" step="any" required></label>
-<label data-scene-type="box">Color <input name="color" type="color"></label>
+<div data-scene-type="shape" class="scene-shape-fields">
+<label>Shape <select name="shape"><option value="square">Square</option><option value="rectangle">Rectangle</option><option value="cylinder">Cylinder</option></select></label>
+<div id="scene-dimensions"></div>
+</div>
+<label id="scene-object-asset">Alphabet / asset <select name="asset"></select></label>
+<label data-scene-type="shape">Text <input name="text" maxlength="120" placeholder="Optional for a shape"></label>
+<label data-scene-type="shape">Entrance time (s) <input name="enter" type="number" min="0" max="10" step="any" required></label>
+<label data-scene-type="shape">Color <input name="color" type="color"></label>
 <label data-scene-type="audio">Volume <input name="volume" type="number" min="0" max="2" step="any" required></label>
-<div id="scene-object-transform"></div>
+<fieldset class="scene-section"><legend>Intrinsic animation</legend>
+<label>Animation <select name="animation"><option value="static">Static</option><option value="bounce">Bounce</option><option value="dance">Dance</option><option value="flow">Flow</option></select></label>
+<div id="scene-animation-options" class="scene-fields" hidden>
+<label>Amplitude <input name="amplitude" type="number" min="0" max="10" step=".05"></label>
+<label>Frequency (Hz) <input name="frequency" type="number" min="0" max="20" step=".1"></label>
+<label id="scene-animation-direction">Direction <select name="direction"><option value="x">X</option><option value="y">Y</option><option value="z">Z</option></select></label>
+</div>
+</fieldset>
+<details open><summary>Initial transform</summary><div id="scene-object-transform"></div></details>
 <div class="scene-fields">
 <label>Start (s) <input name="start" type="number" min="0" step="any" required></label>
 <label>End (s) <input name="end" type="number" min="0" step="any" placeholder="Until end"></label>
 </div>
 <div class="toolbar"><button type="submit">Apply changes</button><button id="scene-delete" type="button">Delete object</button></div>
 </form>
+<fieldset class="scene-section" id="scene-motion"><legend>Timeline movement</legend>
+<p class="scene-hint">Choose a time, set position and rotation, then save a keyframe.</p>
+<div class="scene-fields">
+<label>Time (s) <input id="scene-key-time" type="number" min="0" step="any" value="0"></label>
+<label>Interpolation <select id="scene-key-easing"><option value="linear">Linear</option><option value="ease">Ease in/out</option><option value="hold">Hold</option></select></label>
+</div>
+<button id="scene-key-playhead" type="button">Use playhead time</button>
+<div id="scene-key-transform"></div>
+<div class="toolbar"><button id="scene-key-save" type="button">Save keyframe</button><button id="scene-key-remove" type="button">Remove</button></div>
+<div id="scene-key-list" class="scene-objects"></div>
+</fieldset>
 <details><summary>Prompt edit</summary>
 <label>Direction <textarea id="scene-instruction" maxlength="800" placeholder="Make the entrance last half a second"></textarea></label>
 <button id="scene-ask" type="button">Suggest edit</button>
@@ -199,4 +221,4 @@
 <div id="scene-tracks" class="scene-tracks"></div>
 </section>
 </section></main>
-<script type="module" src="./src/main.js?v=import-formats1"></script></body></html>
+<script type="module" src="./src/main.js?v=scenes2"></script></body></html>

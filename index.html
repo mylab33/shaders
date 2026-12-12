@@ -5,7 +5,7 @@
 <title>ShaderLab · Material Studio</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="./style.css?v=scene-global-audio1">
+<link rel="stylesheet" href="./style.css?v=scene-autosave1">
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.181.2/build/three.module.js",
 "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.181.2/examples/jsm/",
@@ -139,7 +139,7 @@
 </div>
 <button id="scene-global-sound-remove" type="button" hidden>Remove global sound</button>
 </fieldset>
-<button type="submit">Apply scene settings</button>
+<p class="scene-hint">Changes are saved automatically.</p>
 </form>
 <div class="scene-files">
 <button type="button" data-file-input="scene-import">Open scene ZIP…</button><input id="scene-import" type="file" hidden>
@@ -180,6 +180,7 @@
 <section class="scene-step-panel" data-scene-panel="3" hidden>
 <h2>3 · Text &amp; alphabet</h2>
 <label data-scene-type="shape">Text <input name="text" maxlength="120" placeholder="Enter text"></label>
+<p data-scene-type="shape" class="scene-hint">Choose an alphabet to render the text.</p>
 <label id="scene-object-asset"><span id="scene-asset-label">Alphabet</span><select name="asset"></select></label>
 <div data-scene-type="shape" class="scene-import-actions">
 <button id="scene-current-alphabet" type="button">Use current alphabet</button>
@@ -218,19 +219,19 @@
 </section>
 <div class="scene-step-footer">
 <button id="scene-step-prev" type="button">Back</button>
-<button id="scene-apply-object" type="submit" class="scene-primary">Save &amp; next</button>
+<button id="scene-step-next" type="button" class="scene-primary">Next</button>
 </div>
 </form>
 <div id="scene-motion-panel" data-scene-panel="5" hidden>
 <fieldset class="scene-section" id="scene-motion"><legend>Motion keyframes</legend>
-<p class="scene-hint">Choose a time, set position and rotation, then save a keyframe.</p>
+<p class="scene-hint">Choose a time and edit position, rotation or interpolation to create or update a keyframe automatically.</p>
 <div class="scene-fields">
 <label>Time (s) <input id="scene-key-time" type="number" min="0" step="any" value="0"></label>
 <label>Interpolation <select id="scene-key-easing"><option value="linear">Linear</option><option value="ease">Ease in/out</option><option value="hold">Hold</option></select></label>
 </div>
 <button id="scene-key-playhead" type="button">Use playhead time</button>
 <div id="scene-key-transform"></div>
-<div class="toolbar"><button id="scene-key-save" type="button">Save keyframe</button><button id="scene-key-remove" type="button">Remove</button></div>
+<div class="toolbar"><button id="scene-key-add" type="button">Add keyframe</button><button id="scene-key-remove" type="button">Remove</button></div>
 <div id="scene-key-list" class="scene-objects"></div>
 </fieldset>
 </div>
@@ -276,4 +277,4 @@
 <div id="scene-tracks" class="scene-tracks"></div>
 </section>
 </section></main>
-<script type="module" src="./src/main.js?v=scene-autoplay1"></script></body></html>
+<script type="module" src="./src/main.js?v=scene-autosave1"></script></body></html>

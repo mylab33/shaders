@@ -80,6 +80,9 @@ body.preview-expanded{overflow:hidden}
 .scene-fields,.scene-files{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:end}
 .scene-fields label:first-child{min-width:0}
 .scene-vector{border:1px solid #34445a;border-radius:8px;margin:0;padding:8px;min-width:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.scene-signed-field{position:relative;min-width:0}
+.scene-signed-field label{padding-top:3px}
+.scene-signed-field button{position:absolute;top:-4px;right:0;padding:0 8px;min-height:24px;font-size:14px;line-height:1}
 .scene-vector legend{font-size:12px;color:#b2c0d3}
 .scene-objects{display:grid;gap:4px;max-height:200px;overflow:auto}
 .scene-object-row{text-align:left;padding:6px 9px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

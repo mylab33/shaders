@@ -90,7 +90,6 @@ export function validateScene(scene) {
         if (assetTypes.get(asset) !== 'alphabet') throw Error('Missing alphabet for ' + name + '.');
         object.asset = asset;
       }
-      if (object.text.trim() && !object.asset) throw Error('Choose an alphabet for the object text.');
     } else {
       const assetType = type;
       if (assetTypes.get(asset) !== assetType) throw Error('Missing asset for ' + name + '.');

@@ -36,8 +36,10 @@ Under step 4, attach a local audio file to a shape or model, adjust its volume
 and choose whether it loops. Positional sound follows the entire object transform,
 starts at its timeline cue, and is embedded in the scene ZIP.
 Bounce, Dance, and Flow are deterministic local animations, separate from
-timeline motion. In Timeline movement, choose a time and save XYZ position and
-rotation as a keyframe with linear, ease, or hold interpolation. Click a diamond
+timeline motion. Object properties and scene settings save automatically when a
+field edit is completed. In Timeline movement, choose a time and edit XYZ position,
+rotation or interpolation to create or update a keyframe automatically. The ±
+buttons allow negative values on mobile. Add keyframe captures an unchanged pose. Click a diamond
 on the track to edit that keyframe. Playback repeats the entire scene and all
 sound cues until paused. Double-tap the 3D preview to enter or exit fullscreen;
 on mobile it uses landscape orientation. Scene fullscreen always uses the

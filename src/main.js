@@ -6,8 +6,8 @@ import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {DEFAULT_SETTINGS,NEUTRAL_MATERIAL,characters,glyphId} from './format.js?v=edges1';
 import {FONT_OPTIONS,loadFont,parseFont,buildGeometry,buildPreviewEdges} from './geometry.js?v=edges1';
 import {buildAlphabetArchive,exportPackage,readFontFile,readMaterialFile} from './package.js?v=import-formats1';
-import {initSceneEditor} from './scene-editor.js';
-import {initAI} from './ai.js?v=local-files1';
+import {initSceneEditor} from './scene-editor.js?v=scenes2';
+import {initAI} from './ai.js?v=scenes2';
 import {initPhotoEditor,isPhotoFile} from './photo-editor.js?v=local-files1';
 import {outlineFont} from './photo-glyphs.js?v=photo2';
 
@@ -555,7 +555,7 @@ async function restoreDraft(){
   let record=await dbOp('readonly',store=>store.get(draftId));
   if(!record){
    const previous=await dbOp('readonly',store=>store.getAll());
-   record=previous.filter(item=>item.id!=='scene-draft').reduce((latest,item)=>!latest||item.updated>latest.updated?item:latest,null);
+   record=previous.filter(item=>!item.id.startsWith('scene-draft')).reduce((latest,item)=>!latest||item.updated>latest.updated?item:latest,null);
    oldDraft=Boolean(record);
   }
   if(record){
@@ -611,8 +611,8 @@ sceneEditor=initSceneEditor({
   const options=alphabetOptions(onProgress);
   return {name:options.fontData.name+'.vxa.zip', file:await buildAlphabetArchive(options)};
  },
- restore:()=>dbOp('readonly',store=>store.get('scene-draft')),
- save:record=>dbOp('readwrite',store=>store.put({...record,id:'scene-draft'}))
+ restore:()=>dbOp('readonly',store=>store.get('scene-draft-v2')),
+ save:record=>dbOp('readwrite',store=>store.put({...record,id:'scene-draft-v2'}))
 });
 
 function setWorkspace(value){

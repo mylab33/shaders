@@ -42,6 +42,15 @@ export function soundOffset(object, time, duration) {
   return elapsed < duration ? elapsed : null;
 }
 
+// Local one-shot cues wait until the emitter reaches the listener, rather than
+// expiring while the object is still far away. Loops follow the scene clock.
+export const SPATIAL_REFERENCE_DISTANCE = 4;
+export function spatialSoundOffset(object, time, duration, distance, triggered) {
+  if (object.sound?.loop) return soundOffset(object, time, duration);
+  if (duration <= 0 || time < object.start || (object.end !== null && time >= object.end)) return null;
+  return !triggered && distance <= SPATIAL_REFERENCE_DISTANCE ? 0 : null;
+}
+
 // Fit the complete glyph geometry to the container's local X/Y extent.
 // The two axes are independent; preserve extrusion relative to height
 // unless the available depth requires a smaller Z scale.
@@ -79,6 +88,7 @@ export function createScenePreview({canvas, checkShader, makeMaterial, onSelect,
   const ray = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
   const alphabetCache = new WeakMap();
+  const emitterPosition = new THREE.Vector3(), listenerPosition = new THREE.Vector3();
   let listener, globalSound, active = false, passenger = false, editable = true, selected, start, dragging = false;
 
   function updateControls() {
@@ -231,15 +241,25 @@ export function createScenePreview({canvas, checkShader, makeMaterial, onSelect,
     }
   }
 
-  async function createAudio(config, file, positional) {
+  function getListener() {
     listener ??= new THREE.AudioListener();
     if (!listener.parent) camera.add(listener);
+    return listener;
+  }
+
+  async function createAudio(config, file, positional) {
+    getListener();
     const buffer = await listener.context.decodeAudioData(await file.arrayBuffer());
     const sound = positional ? new THREE.PositionalAudio(listener) : new THREE.Audio(listener);
     sound.setBuffer(buffer);
     sound.setVolume(config.volume);
     sound.setLoop(config.loop);
-    if (positional) sound.setRefDistance(1);
+    if (positional) {
+      sound.setDistanceModel('inverse');
+      sound.setRefDistance(SPATIAL_REFERENCE_DISTANCE);
+      sound.setRolloffFactor(1);
+      sound.setDirectionalCone(360, 360, 1);
+    }
     return sound;
   }
 
@@ -269,15 +289,43 @@ export function createScenePreview({canvas, checkShader, makeMaterial, onSelect,
     }
   }
 
+  function playSpatialSound(entry, time, playing, playAudio) {
+    const {object, sound} = entry;
+    const inCue = playing && time >= object.start && (object.end === null || time < object.end);
+    if (!inCue) {
+      if (sound.isPlaying) sound.stop();
+      entry.soundTriggered = false;
+      return;
+    }
+    if (object.sound.loop) {
+      playSound(sound, soundOffset(object, time, sound.buffer.duration), playing, playAudio);
+      return;
+    }
+    // Once a one-shot starts, let it finish naturally even as the object
+    // moves away. Do not restart it every rendered frame.
+    if (entry.soundTriggered || sound.isPlaying || !playAudio || listener.context.state !== 'running') return;
+    sound.getWorldPosition(emitterPosition);
+    camera.getWorldPosition(listenerPosition);
+    const offset = spatialSoundOffset(object, time, sound.buffer.duration, emitterPosition.distanceTo(listenerPosition), false);
+    if (offset !== null) {
+      sound.offset = offset;
+      sound.play();
+      entry.soundTriggered = true;
+    }
+  }
+
   function stopAudio() {
     if (globalSound?.sound.isPlaying) globalSound.sound.stop();
-    for (const {sound} of entries.values()) if (sound?.isPlaying) sound.stop();
+    for (const entry of entries.values()) {
+      if (entry.sound?.isPlaying) entry.sound.stop();
+      entry.soundTriggered = false;
+    }
   }
 
   return {
     scene, camera, build, getAlphabet, disposal:entry => dispose(entry.root), stopAudio,
     buildGlobalSound, setGlobalSound, updateGlobalSound,
-    async resumeAudio() { if (listener?.context.state !== 'running') await listener?.context.resume(); },
+    async resumeAudio() { const context = getListener().context; if (context.state !== 'running') await context.resume(); },
     setActive(value) { active = value; updateControls(); },
     setEditable(value) { editable = value; updateControls(); },
     setMode(mode) { transform.setMode(mode); },
@@ -320,7 +368,8 @@ export function createScenePreview({canvas, checkShader, makeMaterial, onSelect,
         const offset = soundOffset({start:0, end:null, sound:globalSound.config}, time, globalSound.sound.buffer.duration);
         playSound(globalSound.sound, offset, playing, playAudio);
       }
-      for (const {root, local:group, object, sound, animate, text, textFit, shape} of entries.values()) {
+      for (const entry of entries.values()) {
+        const {root, local:group, object, sound, animate, text, textFit, shape} = entry;
         const local = time - object.start;
         if (!dragging) {
           const pose = previewTiming ? sampleMotion(object, time) : object;
@@ -339,10 +388,7 @@ export function createScenePreview({canvas, checkShader, makeMaterial, onSelect,
           const entrance = previewTiming && object.enter ? THREE.MathUtils.smoothstep(local, 0, object.enter) : 1;
           text.scale.fromArray(textFit.map(axis => axis * (.6 + .4 * entrance)));
         }
-        if (sound) {
-          const offset = soundOffset(object, time, sound.buffer.duration);
-          playSound(sound, offset, playing, playAudio);
-        }
+        if (sound) playSpatialSound(entry, time, playing, playAudio);
       }
     }
   };

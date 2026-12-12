@@ -137,3 +137,56 @@ test('global sound is non-positional, loops independently of camera position, an
   preview.setGlobalSound(undefined);
   assert.equal(entry.sound.isPlaying,false);
 });
+
+test('short spatial cue waits for a moving object to reach the spectator and plays once per scene loop', async () => {
+  const param = () => ({value:1,setTargetAtTime(v){this.value=v}});
+  const node = () => ({connect(){},disconnect(){}});
+  const panner = {...node(),position:[],setPosition(...xyz){this.position=xyz},setOrientation(){}};
+  const sources = [];
+  const context = {
+    currentTime:0,state:'suspended',destination:{},
+    listener:{position:[],setPosition(...xyz){this.position=xyz},setOrientation(){}},
+    async resume(){this.state='running'},
+    createGain:()=>({...node(),gain:param()}),
+    createPanner:()=>panner,
+    async decodeAudioData(){return {duration:.2}},
+    createBufferSource(){
+      const source={...node(),playbackRate:param(),start(_when,offset){this.offset=offset},stop(){this.stopped=true}};
+      sources.push(source);return source;
+    }
+  };
+  THREE.AudioContext.setContext(context);
+  const canvas={style:{},addEventListener(){},removeEventListener(){},getRootNode(){return this}};
+  const preview=createScenePreview({canvas});
+  await preview.resumeAudio();
+  assert.equal(context.state,'running');
+  const object=newObject('shape',{position:[-20,1.65,3],start:0,end:8,
+    sound:{asset:'horn',volume:1,loop:false},
+    keyframes:[{time:5,position:[0,1.65,3],rotation:[0,0,0],easing:'linear'},
+      {time:8,position:[20,1.65,3],rotation:[0,0,0],easing:'linear'}]});
+  const entry=await preview.build(object,undefined,new Blob(['audio']));
+  preview.insert(entry);
+  preview.setPassenger(true,[0,1.65,3]);
+  preview.camera.updateMatrixWorld(true);
+  assert.deepEqual(context.listener.position,[0,1.65,3]);
+  assert.equal(entry.sound.getRefDistance(),4);
+  assert.equal(entry.sound.getDistanceModel(),'inverse');
+  preview.frame(0,true,true,true);
+  preview.frame(3,true,true,true);
+  assert.equal(sources.length,0,'short sound must not be consumed while far away');
+  preview.frame(4.5,true,true,true);
+  assert.equal(sources.length,1);
+  assert.equal(sources[0].offset,0,'play from beginning even long after the object cue');
+  preview.scene.updateMatrixWorld(true);
+  close(panner.position[0],-2);
+  sources[0].onended();
+  preview.frame(5,true,true,true);
+  preview.frame(6,true,true,true);
+  assert.equal(sources.length,1,'one-shot must not restart every frame');
+  preview.stopAudio();
+  preview.frame(4.5,true,true,true);
+  assert.equal(sources.length,2,'next scene loop re-arms the sound');
+  preview.frame(8,true,true,true);
+  assert.equal(entry.sound.isPlaying,false);
+  preview.remove(object.id);
+});

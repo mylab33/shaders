@@ -1,4 +1,4 @@
-import {createScenePreview} from './scene-preview.js?v=scene-autosave1';
+import {createScenePreview} from './scene-preview.js?v=scene-spatial-audio1';
 import {checkAssets, exportScene, newObject, newScene, openScene, validateScene, shapeDimensions, pruneUnusedAssets} from './scene-project.js?v=scene-autosave1';
 
 import {sampleMotion, advanceSceneLoop} from './scene-motion.js?v=scene-loop1';
@@ -276,7 +276,7 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, alphabetArch
       $('scene-sound-remove').hidden = !attached;
       objectInput('soundVolume').value = attached?.volume ?? 1;
       objectInput('soundVolume').disabled = !attached;
-      objectInput('soundLoop').checked = attached?.loop ?? false;
+      objectInput('soundLoop').checked = attached?.loop ?? true;
       objectInput('soundLoop').disabled = !attached;
       $('scene-key-time').max = project.duration;
       $('scene-key-list').replaceChildren(...object.keyframes.map(key => {
@@ -434,7 +434,7 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, alphabetArch
     const object = currentObject();
     if (!object) return;
     const asset = {id:crypto.randomUUID(), name:file.name.slice(0,180), type:'audio'};
-    const patch = {sound:{asset:asset.id, volume:1, loop:false}};
+    const patch = {sound:{asset:asset.id, volume:1, loop:true}};
     await changeObject(object.id, patch, new Map(files).set(asset.id,file), [...project.assets, asset]);
     report('Sound attached to ' + object.name + '.');
   }

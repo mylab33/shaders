@@ -34,7 +34,9 @@ not a separate object. Only assets referenced by objects or the global sound
 are persisted or included in the scene ZIP.
 Under step 4, attach a local audio file to a shape or model, adjust its volume
 and choose whether it loops. Positional sound follows the entire object transform,
-starts at its timeline cue, and is embedded in the scene ZIP.
+is embedded in the scene ZIP and defaults to looping during the object cue.
+With Loop off, it plays once when the emitter passes within 4 m of the camera.
+Spatial attenuation starts at 4 m and increases as distance grows.
 Bounce, Dance, and Flow are deterministic local animations, separate from
 timeline motion. Object properties and scene settings save automatically when a
 field edit is completed. In Timeline movement, choose a time and edit XYZ position,

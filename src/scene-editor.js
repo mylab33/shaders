@@ -7,7 +7,7 @@ const $ = id => document.getElementById(id);
 const degrees = ['X', 'Y', 'Z'];
 
 // Fullscreen forces passenger mode without changing the user's checkbox choice.
-export function createSceneViewMode(apply, initiallyPassenger = false) {
+export function createSceneViewMode(apply, initiallyPassenger = false, onFullscreenChange = ()=>{}) {
   let manual = initiallyPassenger, fullscreen = false;
   if (manual) apply(true);
   const isPassenger = () => manual || fullscreen;
@@ -18,8 +18,13 @@ export function createSceneViewMode(apply, initiallyPassenger = false) {
   }
   return {
     isPassenger,
+    isFullscreen:()=>fullscreen,
     setManual(value) { change(() => {manual = value;}); },
-    setFullscreen(value) { change(() => {fullscreen = value;}); }
+    setFullscreen(value) {
+      if (value === fullscreen) return;
+      change(() => {fullscreen = value;});
+      onFullscreenChange(value);
+    }
   };
 }
 
@@ -41,7 +46,8 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, alphabetArch
     }
   });
 
-  const viewMode = createSceneViewMode(value => preview.setPassenger(value, project.viewer), passenger.checked);
+  const viewMode = createSceneViewMode(value => preview.setPassenger(value, project.viewer), passenger.checked,
+    value => value ? startPlayback(true) : stopPlayback());
 
   function report(message, error = false) {
     $('scene-status').textContent = message;
@@ -300,6 +306,32 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, alphabetArch
     syncTime();
   }
 
+  function preparePlayback() {
+    // Invoke on the user's gesture before requesting native fullscreen.
+    void preview.resumeAudio().catch(reportError);
+  }
+
+  function startPlayback(restart = false) {
+    if (!active || busy) return;
+    if (restart || time >= project.duration) {
+      time = 0;
+      preview.stopAudio();
+    }
+    playing = true;
+    preview.setActive(true);
+    preview.setEditable(false);
+    syncTime();
+    // Visual playback must not wait for the browser to unlock WebAudio.
+    preparePlayback();
+  }
+
+  function stopPlayback() {
+    time = 0;
+    pause();
+    preview.setActive(active && !busy);
+    if (currentObject()) loadKey(currentObject(), 0);
+  }
+
   async function run(action) {
     if (busy) return;
     busy = true;
@@ -314,7 +346,8 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, alphabetArch
       busy = false;
       panel.inert = false;
       controls.inert = false;
-      preview.setActive(active && !playing);
+      if (viewMode.isFullscreen() && active) startPlayback(true);
+      else preview.setActive(active && !playing);
     }
   }
 
@@ -559,18 +592,9 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, alphabetArch
 
   $('scene-transform').onchange = event => preview.setMode(event.target.value);
   passenger.onchange = () => viewMode.setManual(passenger.checked);
-  $('scene-play').onclick = async () => {
+  $('scene-play').onclick = () => {
     if (playing) { pause(); preview.setActive(active); return; }
-    if (!active || busy) return;
-    if (time >= project.duration) time = 0;
-    try {
-      await preview.resumeAudio();
-      if (!active || busy || playing) return;
-      playing = true;
-      preview.setActive(true);
-      preview.setEditable(false);
-      syncTime();
-    } catch (error) { reportError(error); }
+    startPlayback();
   };
   $('scene-time').oninput = event => {
     preview.stopAudio();
@@ -616,6 +640,7 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, alphabetArch
   return {
     scene:preview.scene, camera:preview.camera,
     setFullscreen(value) { viewMode.setFullscreen(value); },
+    preparePlayback,
     setActive(value) {
       active = value;
       preview.setActive(value && !busy);

@@ -52,11 +52,6 @@ export function createFullscreenController({canvas, container, document:doc, ori
               await orientation.lock('landscape');
               locked = true;
               if (!native()) unlock();
-    const active = expanded || native();
-    if (active !== shown) {
-      shown = active;
-      onChange(active);
-    }
             } catch {}
           }
           return;

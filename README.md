@@ -41,7 +41,8 @@ rotation as a keyframe with linear, ease, or hold interpolation. Click a diamond
 on the track to edit that keyframe. Playback repeats the entire scene and all
 sound cues until paused. Double-tap the 3D preview to enter or exit fullscreen;
 on mobile it uses landscape orientation. Scene fullscreen always uses the
-passenger view and returns to the previous view mode on exit. Scrub or play to preview the motion;
+passenger view, starts loop playback from the beginning, and stops playback and resets the
+timeline when leaving fullscreen. It returns to the previous view mode on exit. Scrub or play to preview the motion;
 return the playhead to 0 to use the initial-transform gizmo.
 Prompt edits propose changes to the selected object for review before applying.
 The current scene draft is saved locally in IndexedDB.

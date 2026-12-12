@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import JSZip from 'jszip';
-import {buildSceneArchive, newObject, newScene, openScene, validateScene} from '../src/scene-project.js';
+import {buildSceneArchive, newObject, newScene, openScene, validateScene, discardUnusedAssets} from '../src/scene-project.js';
 
 test('scene archive preserves portable scene data and binary assets', async () => {
   const scene = newScene();
@@ -48,4 +48,26 @@ test('v2 shapes retain meter dimensions and motion; v1 scenes are rejected', asy
   assert.deepEqual(newObject('shape',{shape:'rectangle'}).dimensions,[2,1,1]);
   assert.throws(() => validateScene({...scene,version:1}), /Unsupported scene manifest/);
   assert.throws(() => validateScene({...scene,objects:[{...cylinder,keyframes:[...cylinder.keyframes,...cylinder.keyframes]}]}),/Duplicate motion/);
+});
+
+test('attached audio is validated, archived locally, and only discarded when no longer referenced', async () => {
+  const scene = newScene();
+  scene.assets.push({id:'horn',type:'audio',name:'horn.wav'});
+  const shape = newObject('shape',{sound:{asset:'horn',volume:.7,loop:true}});
+  const second = newObject('shape',{sound:{asset:'horn',volume:.3,loop:false}});
+  scene.objects.push(shape,second);
+  const bytes = new Uint8Array([1,2,3,4]);
+  const files = new Map([['horn',new Blob([bytes])]]);
+  const restored = await openScene(await buildSceneArchive(scene,files));
+  assert.deepEqual(restored.scene.objects.map(o=>o.sound),[shape.sound,second.sound]);
+  assert.deepEqual(new Uint8Array(await restored.files.get('horn').arrayBuffer()),bytes);
+  assert.throws(()=>validateScene({...scene,objects:[{...shape,sound:{...shape.sound,asset:'missing'}}]}),/Invalid attached audio/);
+  assert.throws(()=>validateScene({...scene,objects:[{...shape,sound:{...shape.sound,loop:'yes'}}]}),/Invalid attached audio/);
+  assert.throws(()=>validateScene({...scene,objects:[{...shape,sound:{...shape.sound,volume:3}}]}),/out of range/);
+  const stillUsed = discardUnusedAssets({...scene,objects:[second]},files,['horn']);
+  assert.equal(stillUsed.files.has('horn'),true);
+  const removed = discardUnusedAssets({...scene,objects:[]},files,['horn']);
+  assert.equal(removed.files.has('horn'),false);
+  assert.deepEqual(removed.scene.assets,[]);
+  assert.equal(files.has('horn'),true);
 });

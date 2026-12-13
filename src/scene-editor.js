@@ -8,7 +8,8 @@ import {sampleMotion, advanceSceneLoop} from './scene-motion.js?v=scene-loop1';
 
 const $ = id => document.getElementById(id);
 const degrees = ['X', 'Y', 'Z'];
-const MOTION_STEP = 6;
+const EFFECT_STEP = 6;
+const MOTION_STEP = 7;
 
 // Slider levels 1–10 map to the existing audio gain range (5 is unity).
 export const volumeLevel = gain => Math.max(1, Math.min(10, Math.round(gain * 5)));
@@ -273,13 +274,11 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, currentShade
       return row;
     }));
     const object = project.objects.find(item => item.id === selected);
-    const target = $('scene-effect-target'), previousTarget = target.value;
-    target.replaceChildren(new Option('Scene',''), ...project.objects.filter(item=>!item.effect).map(item=>new Option(item.name,item.id)));
-    if ([...target.options].some(option=>option.value===previousTarget)) target.value=previousTarget;
     const sources = project.assets.filter(asset => ['font','model','alphabet'].includes(asset.type));
     const source = $('scene-source'), previous = source.value;
-    source.replaceChildren(new Option('Empty text object',''), ...sources.map(asset => new Option(asset.name,asset.id)));
-    if (sources.some(asset => asset.id === previous)) source.value = previous;
+    source.replaceChildren(new Option('Empty text object',''), new Option('Snow emitter','effect:snow'),
+      new Option('Smoke emitter','effect:smoke'), ...sources.map(asset => new Option(asset.name,asset.id)));
+    if ([...source.options].some(option => option.value === previous)) source.value = previous;
     $('scene-file-list').replaceChildren(...sources.map(asset => {
       const row = document.createElement('li');
       row.textContent = asset.name + ' · ' + (asset.type === 'model' ? 'GLB' : asset.type);
@@ -315,9 +314,12 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, currentShade
       $('scene-imported-shaders').hidden = !sources.length;
       $('scene-shader-source').value = object.shaderEdits?.[shaderList.value] ?? sources[shaderList.selectedIndex] ?? '';
       inspector.querySelector('[data-scene-step="3"]').hidden=object.type==='effect';
+      inspector.querySelector('[data-scene-step="2"]').hidden = object.type === 'effect';
+      const effectType = objectInput('effectType');
+      effectType.options[0].disabled = object.type === 'effect';
+      effectType.value = object.effect?.type ?? '';
       $('scene-effect-properties').hidden=!object.effect;
       if (object.effect) {
-        $('scene-effect-name').textContent=object.effect.type==='snow'?'Snow':'Smoke';
         for (const key of ['Color','Size','Density','Speed']) objectInput('effect'+key).value=object.effect[key.toLowerCase()];
         object.effectOffset.forEach((v,i)=>objectInput('effectOffset'+i).value=v);
       }
@@ -590,25 +592,15 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, currentShade
     await exportScene(project, files);
     report('Scene exported.');
   });
-  $('scene-add-effect').onclick=()=>run(async()=>{
-    const effect=defaultEffect($('scene-effect-type').value), id=$('scene-effect-target').value;
-    if (id) {
-      await changeObject(id,{effect});
-      selected=id;
-      preview.select(id);
-    } else {
-      const name=effect.type==='snow'?'Snow':'Smoke';
-      await addObjects([newObject('effect',{name,effect})]);
-    }
-    setStep(2);
-    sync();
-  });
-  $('scene-remove-effect').onclick=()=>{
-    if (currentObject()?.type==='effect') $('scene-delete').click();
-    else void run(()=>changeObject(selected,{effect:undefined,effectOffset:undefined}));
-  };
   $('scene-add-object').onclick = () => run(async () => {
-    const asset = project.assets.find(item => item.id === $('scene-source').value);
+    const source = $('scene-source').value;
+    if (source === 'effect:snow' || source === 'effect:smoke') {
+      const effect = defaultEffect(source.slice(7));
+      await addObjects([newObject('effect', {name:effect.type === 'snow' ? 'Snow' : 'Smoke', effect})]);
+      setStep(EFFECT_STEP);
+      return;
+    }
+    const asset = project.assets.find(item => item.id === source);
     const type = asset?.type === 'model' ? 'model' : 'shape';
     await addObjects([newObject(type,asset ? {asset:asset.id,name:asset.name.slice(0,100)} : {})]);
     if (asset && type === 'shape') setStep(3);
@@ -633,6 +625,11 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, currentShade
   const readVector = name => degrees.map((_, i) => readNumber(objectInput(name + i)));
 
   function readChangedProperty(object, name) {
+    if (name === 'effectType') {
+      const type = objectInput(name).value;
+      if (!type) return {effect:undefined, effectOffset:undefined};
+      return {effect:object.effect ? {...object.effect, type} : defaultEffect(type)};
+    }
     if (name.startsWith('effectOffset')) return {effectOffset:readVector('effectOffset')};
     if (object.effect && /^effect(Color|Size|Density|Speed)$/.test(name)) {
       const key=name.slice(6).toLowerCase(), field=objectInput(name);

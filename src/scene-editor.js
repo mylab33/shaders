@@ -66,7 +66,7 @@ export function keyframePatch(object, key) {
     ...(key.time === 0 ? {position:key.position, rotation:key.rotation} : {})};
 }
 
-export function initSceneEditor({canvas, checkShader, makeMaterial, currentShader, ai, restore, save}) {
+export function initSceneEditor({canvas, checkShader, makeMaterial, ai, restore, save}) {
   let project = newScene(), files = new Map(), selected, time = 0, playing = false;
   let active = false, busy = false, restored = false, suggestion, saveQueue = Promise.resolve();
   let editingStep = 1;
@@ -587,7 +587,6 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, currentShade
       await changeObject(id,{shader, shaderAsset});
     });
   };
-  $('scene-use-shader').onclick = () => run(() => changeObject(selected, {shader:currentShader(), shaderAsset:undefined}));
   $('scene-new').onclick = () => {
     if (project.objects.length || project.assets.length || project.title !== 'Untitled scene') {
       if (!confirm('Replace the current draft with a new scene? Export it first to keep a copy.')) return;

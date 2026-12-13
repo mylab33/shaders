@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {DEFAULT_SETTINGS,NEUTRAL_MATERIAL} from './format.js?v=edges1';
 import {download,readMaterialFile} from './package.js?v=import-formats1';
-import {initSceneEditor} from './scene-editor.js?v=source-dialog1';
+import {initSceneEditor} from './scene-editor.js?v=text-shader2';
 import {initAI} from './ai.js?v=scenes2';
 
 const $=id=>document.getElementById(id);
@@ -329,7 +329,6 @@ writeControls();showStep(1);restoreDraft();
 
 sceneEditor=initSceneEditor({
  canvas,checkShader,makeMaterial,ai,
- currentShader,
  restore:()=>dbOp('readonly',store=>store.get('scene-draft-v2')),
  save:record=>dbOp('readwrite',store=>store.put({...record,id:'scene-draft-v2'}))
 });

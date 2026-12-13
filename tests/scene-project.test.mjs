@@ -105,3 +105,17 @@ test('existing scenes use the fixed passenger position when reopened', () => {
   const legacy = {...newScene(), viewer:[8, 2, -5]};
   assert.deepEqual(validateScene(legacy).viewer, [0, 1.65, 3]);
 });
+
+test('shader files stay in the draft and only assigned shaders travel with the project', async () => {
+  const shader = {source:'vec4 material(vec3 p, vec2 uv, float t){return vec4(uv,0.,1.);}',
+    baseColor:'#ffffff', side:'#777777', scale:1, speed:1, duration:8, phaseMode:'Synchronized', phaseSpread:1};
+  const scene = newScene();
+  scene.assets = ['used','unused'].map(id => ({id, type:'shader', name:id+'.glsl'}));
+  const files = new Map(scene.assets.map(({id}) => [id, new Blob([JSON.stringify(shader)])]));
+  assert.equal(pruneUnusedAssets(scene,files,true).files.size,2);
+  scene.objects.push(newObject('shape',{shader,shaderAsset:'used'}));
+  const restored = await openScene(await buildSceneArchive(scene,files));
+  assert.deepEqual([...restored.files.keys()],['used']);
+  assert.equal(restored.scene.objects[0].shaderAsset,'used');
+  assert.deepEqual(restored.scene.objects[0].shader,shader);
+});

@@ -2,7 +2,7 @@ import {validEffect} from './scene-effects.js';
 import JSZip from 'jszip';
 import {download, readZip} from './package.js?v=import-formats1';
 
-export const ASSET_TYPES = {font:'font', alphabet:'zip', model:'glb', audio:'audio'};
+export const ASSET_TYPES = {font:'font', alphabet:'zip', model:'glb', audio:'audio', shader:'json'};
 const OBJECT_TYPES = ['shape', 'model', 'effect'];
 const MAX_ASSET_BYTES = 64 * 1024 * 1024;
 const MAX_PROJECT_BYTES = 192 * 1024 * 1024;
@@ -86,6 +86,15 @@ export function assetPath({id, type}) {
   return 'assets/' + id + '.' + ASSET_TYPES[type];
 }
 
+export function validateSceneShader(shader) {
+  const result = {source:string(shader.source, 262144), baseColor:colorValue(shader.baseColor),
+    side:colorValue(shader.side), scale:number(shader.scale,.01,100), speed:number(shader.speed,0,3),
+    duration:number(shader.duration,.1,600), phaseSpread:number(shader.phaseSpread,0,1),
+    phaseMode:shader.phaseMode};
+  if (!['Synchronized','Sequential','Random'].includes(shader.phaseMode)) throw Error('Invalid shader phase.');
+  return result;
+}
+
 export function validateScene(scene) {
   if (scene?.format !== 'shaderlab-scene' || scene.version !== 2 ||
       scene.units !== 'meters' || scene.coordinateSystem !== 'glTF Y-up' ||
@@ -125,12 +134,11 @@ export function validateScene(scene) {
       if (typeof object.text !== 'string' || object.text.length > 120) throw Error('Invalid object text.');
       if (item.geometry) object.geometry = validateGeometry(item.geometry);
       if (item.shader) {
-        const shader = item.shader;
-        object.shader = {source:string(shader.source, 262144), baseColor:colorValue(shader.baseColor),
-          side:colorValue(shader.side), scale:number(shader.scale,.01,100), speed:number(shader.speed,0,3),
-          duration:number(shader.duration,.1,600), phaseSpread:number(shader.phaseSpread,0,1),
-          phaseMode:shader.phaseMode};
-        if (!['Synchronized','Sequential','Random'].includes(shader.phaseMode)) throw Error('Invalid shader phase.');
+        object.shader = validateSceneShader(item.shader);
+        if (item.shaderAsset !== undefined) {
+          if (assetTypes.get(item.shaderAsset) !== 'shader') throw Error('Missing shader for ' + name + '.');
+          object.shaderAsset = item.shaderAsset;
+        }
       }
       object.enter = number(enter, 0, 10);
       if (asset !== undefined && asset !== '') {
@@ -178,8 +186,8 @@ export function validateScene(scene) {
 // Assets are implementation details of object and scene properties, not a library.
 export function pruneUnusedAssets(scene, files, keepImportedFiles = false) {
   const referenced = new Set([scene.globalSound?.asset,
-    ...scene.objects.flatMap(object => [object.asset, object.sound?.asset])]);
-  const assets = scene.assets.filter(asset => referenced.has(asset.id) || (keepImportedFiles && ['font','model'].includes(asset.type)));
+    ...scene.objects.flatMap(object => [object.asset, object.shaderAsset, object.sound?.asset])]);
+  const assets = scene.assets.filter(asset => referenced.has(asset.id) || (keepImportedFiles && ['font','model','shader'].includes(asset.type)));
   const nextFiles = new Map(assets.filter(asset => files.has(asset.id)).map(asset => [asset.id, files.get(asset.id)]));
   return {scene:{...scene, assets}, files:nextFiles};
 }

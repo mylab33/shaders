@@ -122,12 +122,16 @@
 </section>
 <section class="scene-step-panel" data-scene-panel="2" hidden>
 <h2>2 · Shape &amp; size</h2>
+<fieldset class="scene-vector"><legend>Rotation (°)</legend>
+<label>X <input name="rotation0" type="text" value="0" required></label>
+<label>Y <input name="rotation1" type="text" value="0" required></label>
+<label>Z <input name="rotation2" type="text" value="0" required></label>
+</fieldset>
 <div data-scene-type="shape" class="scene-shape-fields">
 <label>Shape <select name="shape"><option value="square">Square</option><option value="rectangle">Rectangle</option><option value="cylinder">Cylinder</option></select></label>
 <div id="scene-dimensions"></div>
 <label>Color <input name="color" type="color"></label>
 </div>
-<div id="scene-object-rotation"></div>
 <p data-scene-type="model" class="scene-hint">Imported objects have their own geometry. Adjust their scale in Motion.</p>
 </section>
 <section class="scene-step-panel" data-scene-panel="3" hidden>
@@ -274,4 +278,4 @@
 <div id="scene-tracks" class="scene-tracks"></div>
 </section>
 </section></main>
-<script type="module" src="./src/main.js?v=shape-rotation1"></script></body></html>
+<script type="module" src="./src/main.js?v=shape-axes2"></script></body></html>

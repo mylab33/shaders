@@ -195,7 +195,7 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, ai, restore,
     parent.append(group);
   }
   addVector($('scene-object-transform'), 'position', 'Position (m)');
-  addVector($('scene-object-rotation'), 'rotation', 'Rotation (°)');
+  degrees.forEach((_, i) => signedInput(objectInput('rotation' + i), 360000));
   addVector($('scene-object-transform'), 'scale', 'Scale');
   addVector($('scene-dimensions'), 'dimensions', 'Dimensions (m)');
   addVector($('scene-key-transform'), 'keyPosition', 'Position (m)');

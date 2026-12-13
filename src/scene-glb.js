@@ -1,3 +1,4 @@
+import {particleExtension,smokeAtlasURL} from './scene-effects.js';
 import {extensionName} from './procedural-material.js';
 import * as THREE from 'three';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
@@ -60,6 +61,39 @@ function addTracks(root, local, text, object, duration, tracks) {
   }
 }
 
+// Imported effect nodes follow animated ancestors. Bind the first GLB clip
+// to the corresponding cloned nodes and align it with this object's cue.
+function addImportedMotion(source,clone,clip,start,duration,tracks) {
+  if (!clip?.duration) return;
+  const copies=new Map();
+  function pair(a,b) {
+    copies.set(a,b);
+    a.children.forEach((child,i)=>pair(child,b.children[i]));
+  }
+  pair(source,clone);
+  for (const track of clip.tracks) {
+    const path=THREE.PropertyBinding.parseTrackName(track.name);
+    if (!['position','scale','quaternion'].includes(path.propertyName)) continue;
+    const target=copies.get(THREE.PropertyBinding.findNode(source,path.nodeName));
+    if (!target) continue;
+    const times=new Set([0,start,duration]);
+    // Bound sampling for very short imported loops.
+    for (let i=Math.ceil(start*30);i<duration*30;i++) times.add(i/30);
+    if ((duration-start)/clip.duration * track.times.length < 24000) {
+      for (let n=0;start+n*clip.duration<duration;n++) {
+        const base=start+n*clip.duration;
+        if (n) times.add(Math.max(start,base-.0001));
+        for (const t of track.times) if (base+t<duration) times.add(base+t);
+      }
+    }
+    const keys=[...times].sort((a,b)=>a-b), values=[], sample=track.createInterpolant();
+    for (const t of keys) values.push(...sample.evaluate(Math.max(0,t-start)%clip.duration));
+    const Type=path.propertyName==='quaternion'?THREE.QuaternionKeyframeTrack:THREE.VectorKeyframeTrack;
+    tracks.push(new Type(target.uuid+'.'+path.propertyName,keys,values,
+      track.getInterpolation()===THREE.InterpolateDiscrete?THREE.InterpolateDiscrete:THREE.InterpolateLinear));
+  }
+}
+
 export async function buildSceneGLB(project, entries) {
   const scene = new THREE.Scene();
   scene.name = project.title;
@@ -84,11 +118,13 @@ export async function buildSceneGLB(project, entries) {
     for (const object of project.objects) {
       const entry = entries.get(object.id);
       const source = object.type === 'model' ? entry.local.children[0] : entry.text;
-      if (!source) continue;
-      const content = clone(source);
+      if (!source && !entry.effectNode) continue;
+      const content = source ? clone(source) : new THREE.Group();
+      if (entry.particleClip) addImportedMotion(source,content,entry.particleClip,object.start,project.duration,tracks);
       if (entry.textFit) content.scale.fromArray(entry.textFit);
       const edges = [];
       content.traverse(node => {
+        if (node.userData.particlePreview) { edges.push(node); return; }
         if (entry.text && node.isLineSegments) edges.push(node);
         if (node.material) node.material = Array.isArray(node.material) ? node.material.map(fallback) : fallback(node.material);
       });
@@ -99,6 +135,7 @@ export async function buildSceneGLB(project, entries) {
       root.quaternion.fromArray(rotation(object.rotation,true));
       root.scale.fromArray(object.scale);
       local.add(content);
+      if (entry.effectNode) local.add(entry.effectNode.clone(false));
       root.add(local);
       scene.add(root);
       addTracks(root,local,entry.text && content,object,project.duration,tracks);
@@ -106,7 +143,27 @@ export async function buildSceneGLB(project, entries) {
     if (scene.children.length === 1) throw Error('Add a model or some text with a font before exporting.');
     const animations = tracks.length ? [new THREE.AnimationClip(project.title,project.duration,tracks)] : [];
     const exporter = new GLTFExporter();
+    let atlasImage;
     exporter.register(writer => ({
+      writeNode(node,definition) {
+        const e=node.userData.gltfExtensions?.[particleExtension];
+        if (!e) return;
+        const descriptor={...e,loopSeconds:project.duration};
+        if (e.type==='smoke') {
+          if (atlasImage===undefined) {
+            const image={name:'Smoke',mimeType:'image/png'};
+            atlasImage=(writer.json.images ??= []).push(image)-1;
+            writer.pending.push(fetch(smokeAtlasURL).then(response=>{
+              if(!response.ok) throw Error('Could not load the Smoke texture.');
+              return response.blob();
+            }).then(blob=>writer.processBufferViewImage(blob)).then(index=>{image.bufferView=index;}));
+          }
+          descriptor.image=atlasImage;
+        }
+        (definition.extensions ??= {})[particleExtension]=descriptor;
+        delete definition.extras?.gltfExtensions;
+        writer.extensionsUsed[particleExtension]=true;
+      },
       writeMaterialAsync(material,definition) {
         const descriptor = material.userData.procedural;
         if (!descriptor) return;

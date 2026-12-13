@@ -1,7 +1,8 @@
+import {defaultEffect} from './scene-effects.js';
 import {DEFAULT_SETTINGS} from './format.js?v=edges1';
 import {download, readFontFile} from './package.js?v=import-formats1';
-import {createScenePreview} from './scene-preview.js?v=proc1';
-import {checkAssets, exportScene, newObject, newScene, validateScene, shapeDimensions, pruneUnusedAssets} from './scene-project.js?v=proc1';
+import {createScenePreview} from './scene-preview.js?v=effects1';
+import {checkAssets, exportScene, newObject, newScene, validateScene, shapeDimensions, pruneUnusedAssets} from './scene-project.js?v=effects1';
 
 import {sampleMotion, advanceSceneLoop} from './scene-motion.js?v=scene-loop1';
 
@@ -175,7 +176,7 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, currentShade
       input.type = 'number';
       input.step = 'any';
       input.required = true;
-      const signed = /position|rotation/i.test(field);
+      const signed = /position|rotation|offset/i.test(field);
       if (signed) {
         const limit = /rotation/i.test(field) ? 360000 : 1000;
         signedInput(input, limit);
@@ -207,6 +208,7 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, currentShade
   objectInput('shape').onchange = () => {
     shapeDimensions(objectInput('shape').value).forEach((v,i) => objectInput('dimensions'+i).value = v);
   };
+  addVector($('scene-effect-offset'),'effectOffset','Local offset (m)');
   function loadKey(object, seconds) {
     const frame = object.keyframes.find(key => key.time === seconds);
     const pose = frame ?? sampleMotion(object, seconds);
@@ -271,6 +273,9 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, currentShade
       return row;
     }));
     const object = project.objects.find(item => item.id === selected);
+    const target = $('scene-effect-target'), previousTarget = target.value;
+    target.replaceChildren(new Option('Scene',''), ...project.objects.filter(item=>!item.effect).map(item=>new Option(item.name,item.id)));
+    if ([...target.options].some(option=>option.value===previousTarget)) target.value=previousTarget;
     const sources = project.assets.filter(asset => ['font','model','alphabet'].includes(asset.type));
     const source = $('scene-source'), previous = source.value;
     source.replaceChildren(new Option('Empty text object',''), ...sources.map(asset => new Option(asset.name,asset.id)));
@@ -309,6 +314,13 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, currentShade
       shaderList.selectedIndex = Math.max(0,Math.min(index,sources.length-1));
       $('scene-imported-shaders').hidden = !sources.length;
       $('scene-shader-source').value = object.shaderEdits?.[shaderList.value] ?? sources[shaderList.selectedIndex] ?? '';
+      inspector.querySelector('[data-scene-step="3"]').hidden=object.type==='effect';
+      $('scene-effect-properties').hidden=!object.effect;
+      if (object.effect) {
+        $('scene-effect-name').textContent=object.effect.type==='snow'?'Snow':'Smoke';
+        for (const key of ['Color','Size','Density','Speed']) objectInput('effect'+key).value=object.effect[key.toLowerCase()];
+        object.effectOffset.forEach((v,i)=>objectInput('effectOffset'+i).value=v);
+      }
       const hasFont = project.assets.some(asset => asset.id === object.asset && asset.type === 'font');
       $('scene-geometry').hidden = !hasFont;
       if (hasFont) {
@@ -483,7 +495,7 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, currentShade
     const next = validateScene(cleaned.scene);
     checkAssets(next, cleaned.files);
     const updated = next.objects.find(item => item.id === id);
-    if (patch.shaderEdits || patch.geometry || patch.shader || prior.asset !== updated.asset || prior.text !== updated.text || prior.shape !== updated.shape ||
+    if ('effect' in patch || patch.effectOffset || patch.shaderEdits || patch.geometry || patch.shader || prior.asset !== updated.asset || prior.text !== updated.text || prior.shape !== updated.shape ||
         String(prior.dimensions) !== String(updated.dimensions) || prior.sound?.asset !== updated.sound?.asset) {
       preview.insert(await preview.build(updated, cleaned.files.get(updated.asset), cleaned.files.get(updated.sound?.asset), next.assets.find(a => a.id === updated.asset)?.type));
     } else {
@@ -578,6 +590,23 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, currentShade
     await exportScene(project, files);
     report('Scene exported.');
   });
+  $('scene-add-effect').onclick=()=>run(async()=>{
+    const effect=defaultEffect($('scene-effect-type').value), id=$('scene-effect-target').value;
+    if (id) {
+      await changeObject(id,{effect});
+      selected=id;
+      preview.select(id);
+    } else {
+      const name=effect.type==='snow'?'Snow':'Smoke';
+      await addObjects([newObject('effect',{name,effect})]);
+    }
+    setStep(2);
+    sync();
+  });
+  $('scene-remove-effect').onclick=()=>{
+    if (currentObject()?.type==='effect') $('scene-delete').click();
+    else void run(()=>changeObject(selected,{effect:undefined,effectOffset:undefined}));
+  };
   $('scene-add-object').onclick = () => run(async () => {
     const asset = project.assets.find(item => item.id === $('scene-source').value);
     const type = asset?.type === 'model' ? 'model' : 'shape';
@@ -604,6 +633,11 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, currentShade
   const readVector = name => degrees.map((_, i) => readNumber(objectInput(name + i)));
 
   function readChangedProperty(object, name) {
+    if (name.startsWith('effectOffset')) return {effectOffset:readVector('effectOffset')};
+    if (object.effect && /^effect(Color|Size|Density|Speed)$/.test(name)) {
+      const key=name.slice(6).toLowerCase(), field=objectInput(name);
+      return {effect:{...object.effect,[key]:key==='color'?field.value:field.valueAsNumber}};
+    }
     const field = objectInput(name);
     if (field?.dataset.geometry) {
       const value = field.type === 'number' ? field.valueAsNumber : field.type === 'checkbox' ? field.checked : field.value;
@@ -645,7 +679,7 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, currentShade
       await changeObject(object.id, patch, files, project.assets, Number.isFinite(keyTime) ? keyTime : time);
       report('Object saved.');
     };
-    if (['shape','text','asset','dimensions','geometry'].some(name => Object.hasOwn(patch,name))) void run(apply, true);
+    if (['shape','text','asset','dimensions','geometry','effect','effectOffset'].some(name => Object.hasOwn(patch,name))) void run(apply, true);
     else void apply().catch(reportError);
   }
   form.onchange = event => saveObjectProperty(event.target);
@@ -750,7 +784,7 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, currentShade
       const patch = await ai.suggestSceneEdit(object, direction, state.duration);
       if (!patch || project !== state || selected !== object.id) { report(''); return; }
       const allowed = ['name', 'position', 'rotation', 'scale', 'start', 'end',
-        ...({shape:['color','text','enter','shape','dimensions'], model:[]}[object.type])];
+        ...({shape:['color','text','enter','shape','dimensions'], model:[],effect:[]}[object.type])];
       const entries = Object.entries(patch);
       if (!entries.length || entries.some(([name]) => !allowed.includes(name))) throw Error('The proposed edit uses unsupported fields.');
       validateScene({...state, objects:state.objects.map(item => item.id === object.id ? {...item, ...patch} : item)});

@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {DEFAULT_SETTINGS,NEUTRAL_MATERIAL} from './format.js?v=edges1';
 import {download,readMaterialFile} from './package.js?v=import-formats1';
-import {initSceneEditor} from './scene-editor.js?v=proc1';
+import {initSceneEditor} from './scene-editor.js?v=effects1';
 import {initAI} from './ai.js?v=scenes2';
 
 const $=id=>document.getElementById(id);

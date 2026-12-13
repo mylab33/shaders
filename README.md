@@ -99,3 +99,17 @@ otherwise `(elapsed * speed + offset) % duration`. Ordinary glTF viewers use
 the PBR base color. ShaderLab restores the material on import. In Objects → Text
 → Embedded shaders, editing a source updates its uses within that object and
 the next GLB export. Source changes are saved with the scene draft.
+
+### Snow and Smoke
+
+In Scenes → Objects choose an effect, select Scene or a scene object under
+Attach to, and click Add effect. Shape holds the particle color, size in
+meters, density (particle count), speed and local offset. The local draft
+and scene ZIP keep these settings and the generated seed.
+
+Scene GLBs store emitters as nodes with the optional
+`VOXEN_particle_effect` extension (version 1). Color is sRGB, size is in
+meters, and seed is an unsigned 32-bit integer. Smoke references one embedded
+PNG image per file. Snow is generated analytically. Viewers without this
+extension can display the rest of the scene. ShaderLab and Voxen reproduce
+the particle positions and animate them relative to their parent.

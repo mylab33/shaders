@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createFullscreenController,canvasPointer} from '../src/preview-fullscreen.js';
+import {createFullscreenController,canvasPointer,bindPreviewTaps} from '../src/preview-fullscreen.js';
 
 function fixture({mobile=true,native=true,allowLock=true}={}) {
   const classes = new Set(), events = new Map(), outside = [{inert:false},{inert:false}];
@@ -70,4 +70,25 @@ test('fullscreen changes emit once per entry and exit for both native and fallba
     assert.equal(f.controller.isActive(),false);
     assert.deepEqual(f.transitions,[true,false]);
   }
+});
+
+test('passenger taps toggle playback, double taps toggle fullscreen, and drags do neither', t => {
+  t.mock.timers.enable({apis:['setTimeout']});
+  const listeners = new Map(), calls = [];
+  let passenger = true;
+  const cancel = bindPreviewTaps({addEventListener:(event, fn)=>listeners.set(event,fn)}, {
+    canTap:()=>passenger, onTap:()=>calls.push('playback'), onDoubleTap:()=>calls.push('fullscreen')
+  });
+  const point = (name, timeStamp, clientX=0) => listeners.get(name)({
+    button:0, pointerType:'touch', isPrimary:true, pointerId:1, timeStamp, clientX, clientY:0
+  });
+  const tap = time => { point('pointerdown',time); point('pointerup',time+10); };
+  tap(0); t.mock.timers.tick(351);
+  tap(500); t.mock.timers.tick(351);
+  tap(1000); tap(1150); t.mock.timers.tick(351);
+  point('pointerdown',2000); point('pointermove',2010,30); point('pointerup',2030);
+  tap(2500); cancel(); t.mock.timers.tick(351);
+  passenger = false;
+  tap(3000); t.mock.timers.tick(351);
+  assert.deepEqual(calls,['playback','playback','fullscreen']);
 });

@@ -360,7 +360,8 @@ export function createScenePreview({canvas, checkShader, makeMaterial, onSelect,
 
   function playSpatialSound(entry, time, playing, playAudio) {
     const {object, sound} = entry;
-    const inCue = playing && time >= object.start && (object.end === null || time < object.end);
+    if (!playing) return;
+    const inCue = time >= object.start && (object.end === null || time < object.end);
     if (!inCue) {
       if (sound.isPlaying) sound.stop();
       entry.soundTriggered = false;
@@ -372,6 +373,10 @@ export function createScenePreview({canvas, checkShader, makeMaterial, onSelect,
     }
     // Once a one-shot starts, let it finish naturally even as the object
     // moves away. Do not restart it every rendered frame.
+    if (entry.resumeOneShot && playAudio && listener.context.state === 'running') {
+      sound.play();
+      entry.resumeOneShot = false;
+    }
     if (entry.soundTriggered || sound.isPlaying || !playAudio || listener.context.state !== 'running') return;
     sound.getWorldPosition(emitterPosition);
     camera.getWorldPosition(listenerPosition);
@@ -383,11 +388,19 @@ export function createScenePreview({canvas, checkShader, makeMaterial, onSelect,
     }
   }
 
-  function stopAudio() {
+  function stopAudio(preserveOneShots = false) {
     if (globalSound?.sound.isPlaying) globalSound.sound.stop();
     for (const entry of entries.values()) {
-      if (entry.sound?.isPlaying) entry.sound.stop();
-      entry.soundTriggered = false;
+      if (preserveOneShots && entry.sound && !entry.object.sound.loop) {
+        if (entry.sound.isPlaying) {
+          entry.sound.pause();
+          entry.resumeOneShot = true;
+        }
+      } else {
+        if (entry.sound?.isPlaying || entry.resumeOneShot) entry.sound.stop();
+        entry.resumeOneShot = false;
+        entry.soundTriggered = false;
+      }
     }
   }
 

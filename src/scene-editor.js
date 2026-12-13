@@ -195,7 +195,7 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, ai, restore,
     parent.append(group);
   }
   addVector($('scene-object-transform'), 'position', 'Position (m)');
-  addVector($('scene-object-transform'), 'rotation', 'Rotation (°)');
+  addVector($('scene-object-rotation'), 'rotation', 'Rotation (°)');
   addVector($('scene-object-transform'), 'scale', 'Scale');
   addVector($('scene-dimensions'), 'dimensions', 'Dimensions (m)');
   addVector($('scene-key-transform'), 'keyPosition', 'Position (m)');
@@ -663,7 +663,9 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, ai, restore,
     const field = objectInput(name);
     if (field?.dataset.geometry) {
       const value = field.type === 'number' ? field.valueAsNumber : field.type === 'checkbox' ? field.checked : field.value;
-      return {geometry:{...object.geometry,[name]:value}};
+      const geometry = {...object.geometry,[name]:value};
+      if (['front','back','side'].includes(name)) return {geometry, shader:undefined, shaderAsset:undefined};
+      return {geometry};
     }
     if (['name','shape','color','text','asset'].includes(name)) {
       const value = objectInput(name).value;

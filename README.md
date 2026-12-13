@@ -104,8 +104,8 @@ the next GLB export. Source changes are saved with the scene draft.
 
 In Scenes → Objects, select an object and open Effect. Choose Snow or Smoke,
 then adjust color, size in meters, density (particle count), speed and local
-offset. Choose None to detach the effect. For an independent emitter, choose
-Snow emitter or Smoke emitter under Object source and click Add object.
+offset. Choose None to detach the effect. For an independent emitter, click Add object and choose
+Snow emitter or Smoke emitter.
 The local draft
 and scene ZIP keep these settings and the generated seed.
 

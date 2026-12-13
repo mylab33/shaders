@@ -5,7 +5,7 @@
 <title>ShaderLab · Material Studio</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="./style.css?v=effects1">
+<link rel="stylesheet" href="./style.css?v=source-dialog1">
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.181.2/build/three.module.js",
 "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.181.2/examples/jsm/",
@@ -95,8 +95,12 @@
 <ul id="scene-file-list"></ul>
 </section>
 <section data-section-panel="objects" hidden>
-<label>Object source <select id="scene-source"></select></label>
-<button id="scene-add-object" type="button" class="scene-primary">+ Add object</button>
+<button id="scene-add-object" type="button" class="scene-primary" aria-haspopup="dialog" aria-controls="scene-source-dialog">+ Add object</button>
+<dialog id="scene-source-dialog" aria-labelledby="scene-source-title">
+<h2 id="scene-source-title">Object source</h2>
+<div id="scene-source-list"></div>
+<form method="dialog"><button type="submit">Cancel</button></form>
+</dialog>
 <div class="scene-object-picker">
 <label>Selected object <select id="scene-objects"></select></label>
 </div>
@@ -270,4 +274,4 @@
 <div id="scene-tracks" class="scene-tracks"></div>
 </section>
 </section></main>
-<script type="module" src="./src/main.js?v=shader-files1"></script></body></html>
+<script type="module" src="./src/main.js?v=source-dialog1"></script></body></html>

@@ -107,7 +107,7 @@
 <p id="scene-empty" class="scene-hint">Add an object to choose its shape, text, animation, sound and movement.</p>
 <section id="scene-object" hidden>
 <nav id="scene-steps" aria-label="Object editing steps">
-<button type="button" data-scene-step="1"><span>1</span>Name</button>
+<button type="button" data-scene-step="1"><span>1</span>Object</button>
 <button type="button" data-scene-step="2"><span>2</span>Shape</button>
 <button type="button" data-scene-step="3"><span>3</span>Text</button>
 <button type="button" data-scene-step="4"><span>4</span>Animation</button>
@@ -117,8 +117,9 @@
 </nav>
 <form class="scene-object-form" id="scene-object-form" novalidate>
 <section class="scene-step-panel" data-scene-panel="1">
-<h2>1 · Object name</h2>
+<h2>1 · Object</h2>
 <label>Name <input name="name" required maxlength="100" placeholder="e.g. Bus, Horn, Building"></label>
+<div id="scene-object-rotation"></div>
 </section>
 <section class="scene-step-panel" data-scene-panel="2" hidden>
 <h2>2 · Shape &amp; size</h2>
@@ -211,7 +212,7 @@
 <label>Start (s) <input name="start" type="number" min="0" step="any" required></label>
 <label>End (s) <input name="end" type="number" min="0" step="any" placeholder="Until end"></label>
 </div>
-<details><summary>Initial position, rotation &amp; scale</summary><div id="scene-object-transform"></div></details>
+<details><summary>Initial position &amp; scale</summary><div id="scene-object-transform"></div></details>
 </section>
 </form>
 <div id="scene-motion-panel" data-scene-panel="7" hidden>
@@ -273,4 +274,4 @@
 <div id="scene-tracks" class="scene-tracks"></div>
 </section>
 </section></main>
-<script type="module" src="./src/main.js?v=text-shader2"></script></body></html>
+<script type="module" src="./src/main.js?v=object-rotation1"></script></body></html>

@@ -90,6 +90,8 @@
 <input id="scene-font-file" type="file" hidden>
 <button type="button" data-file-input="scene-model-import">Import GLB…</button>
 <input id="scene-model-import" type="file" hidden>
+<button type="button" data-file-input="scene-import-shader">Import shader…</button>
+<input id="scene-import-shader" type="file" hidden>
 <ul id="scene-file-list"></ul>
 </section>
 <section data-section-panel="objects" hidden>
@@ -128,15 +130,12 @@
 <label data-scene-type="shape">Text <input name="text" maxlength="120" placeholder="Enter text"></label>
 <p data-scene-type="shape" class="scene-hint">Choose a font imported in Scene settings &amp; files.</p>
 <label id="scene-object-asset"><span id="scene-asset-label">Alphabet</span><select name="asset"></select></label>
-<div data-scene-type="shape">
-<button type="button" data-file-input="scene-alphabet-import">Import legacy alphabet ZIP…</button>
-<input id="scene-alphabet-import" type="file" hidden>
-</div>
 <fieldset id="scene-imported-shaders" hidden><legend>Embedded shaders</legend>
 <label>Shader <select id="scene-shader-select"></select></label>
 <label>GLSL <textarea rows="9" spellcheck="false" id="scene-shader-source"></textarea></label>
 </fieldset>
 <fieldset id="scene-geometry" hidden><legend>Text geometry</legend>
+<label>Shader <select id="scene-text-shader"></select></label>
 <button id="scene-use-shader" type="button">Apply current shader</button>
 <label>Extrusion <select name="extrusion" data-geometry="extrusion"><option>Flat</option><option>Linear</option><option>Bevel</option><option>Inflated</option><option>Twist</option><option>Outline</option><option>Taper</option><option>Sweep</option><option>Stepped</option><option>Layered</option><option>Fluted</option><option>Balloon</option></select></label>
 <div class="parameters"><label data-for="depth">Depth <input name="depth" data-geometry="depth" type="number" min=".001" max="2" step=".001" value=".10"></label>
@@ -271,4 +270,4 @@
 <div id="scene-tracks" class="scene-tracks"></div>
 </section>
 </section></main>
-<script type="module" src="./src/main.js?v=fixed-view1"></script></body></html>
+<script type="module" src="./src/main.js?v=shader-files1"></script></body></html>

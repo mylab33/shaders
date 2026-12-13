@@ -1,8 +1,10 @@
+import {convertShader} from './import-shader.js';
+import {restoreTemporalSettings} from './temporal.js?v=speed1';
 import {defaultEffect} from './scene-effects.js';
 import {DEFAULT_SETTINGS} from './format.js?v=edges1';
-import {download, readFontFile} from './package.js?v=import-formats1';
+import {download, readFontFile, readMaterialFile} from './package.js?v=import-formats1';
 import {createScenePreview} from './scene-preview.js?v=tap1';
-import {checkAssets, exportScene, newObject, newScene, validateScene, shapeDimensions, pruneUnusedAssets} from './scene-project.js?v=fixed-view1';
+import {checkAssets, exportScene, newObject, newScene, validateScene, validateSceneShader, shapeDimensions, pruneUnusedAssets} from './scene-project.js?v=shader-files1';
 
 import {sampleMotion, advanceSceneLoop} from './scene-motion.js?v=scene-loop1';
 
@@ -278,7 +280,7 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, currentShade
     source.replaceChildren(new Option('Empty text object',''), new Option('Snow emitter','effect:snow'),
       new Option('Smoke emitter','effect:smoke'), ...sources.map(asset => new Option(asset.name,asset.id)));
     if ([...source.options].some(option => option.value === previous)) source.value = previous;
-    $('scene-file-list').replaceChildren(...sources.map(asset => {
+    $('scene-file-list').replaceChildren(...project.assets.filter(asset => asset.type !== 'audio').map(asset => {
       const row = document.createElement('li');
       row.textContent = asset.name + ' · ' + (asset.type === 'model' ? 'GLB' : asset.type);
       return row;
@@ -322,6 +324,12 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, currentShade
         for (const key of ['Color','Size','Density','Speed']) objectInput('effect'+key).value=object.effect[key.toLowerCase()];
         object.effectOffset.forEach((v,i)=>objectInput('effectOffset'+i).value=v);
       }
+      const shaderPicker = $('scene-text-shader');
+      shaderPicker.replaceChildren(new Option('None', ''));
+      if (object.shader && !object.shaderAsset) shaderPicker.add(new Option('Current material', 'current'));
+      for (const asset of project.assets.filter(asset => asset.type === 'shader'))
+        shaderPicker.add(new Option(asset.name, asset.id));
+      shaderPicker.value = object.shaderAsset ?? (object.shader ? 'current' : '');
       const hasFont = project.assets.some(asset => asset.id === object.asset && asset.type === 'font');
       $('scene-geometry').hidden = !hasFont;
       if (hasFont) {
@@ -495,7 +503,7 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, currentShade
     const next = validateScene(cleaned.scene);
     checkAssets(next, cleaned.files);
     const updated = next.objects.find(item => item.id === id);
-    if ('effect' in patch || patch.effectOffset || patch.shaderEdits || patch.geometry || patch.shader || prior.asset !== updated.asset || prior.text !== updated.text || prior.shape !== updated.shape ||
+    if ('effect' in patch || patch.effectOffset || patch.shaderEdits || patch.geometry || 'shader' in patch || prior.asset !== updated.asset || prior.text !== updated.text || prior.shape !== updated.shape ||
         String(prior.dimensions) !== String(updated.dimensions) || prior.sound?.asset !== updated.sound?.asset) {
       preview.insert(await preview.build(updated, cleaned.files.get(updated.asset), cleaned.files.get(updated.sound?.asset), next.assets.find(a => a.id === updated.asset)?.type));
     } else {
@@ -513,26 +521,6 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, currentShade
     report('Sound attached to ' + object.name + '.');
   }
 
-  async function importAsset(type, file, name = file.name) {
-    const asset = {id:crypto.randomUUID(), name:name.slice(0, 180), type};
-    const assets = [...project.assets, asset];
-    const nextFiles = new Map(files).set(asset.id, file);
-    if (type === 'alphabet') {
-      const object = currentObject();
-      if (!object || object.type !== 'shape') return;
-      checkAssets({assets:[asset]}, nextFiles);
-      await preview.getAlphabet(file);
-      await changeObject(object.id, {asset:asset.id}, nextFiles, assets);
-    } else {
-      checkAssets({assets}, nextFiles);
-      const entry = await preview.build(newObject('model',{asset:asset.id}),file);
-      preview.disposal(entry);
-      await applySceneSettings({},nextFiles,assets);
-      await saveQueue;
-    }
-    report(asset.name + ' added.');
-  }
-
   const bindUpload = (id, operation) => {
     $(id).onchange = event => {
       const file = event.target.files[0];
@@ -540,7 +528,17 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, currentShade
       if (file) void run(() => operation(file));
     };
   };
-  bindUpload('scene-alphabet-import', file => importAsset('alphabet', file));
+  bindUpload('scene-import-shader', async file => {
+    const {source, settings} = await readMaterialFile(file);
+    const converted = convertShader(source);
+    checkShader(converted.code);
+    const shader = validateSceneShader({...DEFAULT_SETTINGS, ...settings,
+      ...restoreTemporalSettings({speed:1, ...settings}), source:converted.code});
+    const asset = {id:crypto.randomUUID(), type:'shader', name:file.name.slice(0,180)};
+    await applySceneSettings({}, new Map(files).set(asset.id, new Blob([JSON.stringify(shader)])), [...project.assets, asset]);
+    await saveQueue;
+    report(asset.name + ' imported.');
+  });
   bindUpload('scene-font-file', async file => {
     const {bytes,name} = await readFontFile(file);
     const blob = new Blob([bytes]);
@@ -555,7 +553,16 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, currentShade
     const object = currentObject();
     if (object?.sound) await changeObject(object.id, {sound:undefined});
   });
-  bindUpload('scene-model-import', file => importAsset('model', file));
+  bindUpload('scene-model-import', async file => {
+    const asset = {id:crypto.randomUUID(), type:'model', name:file.name.slice(0,180)};
+    const assets = [...project.assets, asset], nextFiles = new Map(files).set(asset.id,file);
+    checkAssets({assets}, nextFiles);
+    const entry = await preview.build(newObject('model',{asset:asset.id}),file);
+    preview.disposal(entry);
+    await applySceneSettings({},nextFiles,assets);
+    await saveQueue;
+    report(asset.name + ' added.');
+  });
   bindUpload('scene-global-sound-import', async file => {
     const asset = {id:crypto.randomUUID(), name:file.name.slice(0,180), type:'audio'};
     const settings = readSceneSettings();
@@ -578,7 +585,14 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, currentShade
       await changeObject(selected,{shaderEdits:{...currentObject().shaderEdits,[index]:source}});
     },true);
   };
-  $('scene-use-shader').onclick = () => run(() => changeObject(selected, {shader:currentShader()}));
+  $('scene-text-shader').onchange = event => {
+    const id = selected, shaderAsset = event.target.value || undefined;
+    void run(async () => {
+      const shader = shaderAsset ? JSON.parse(await files.get(shaderAsset).text()) : undefined;
+      await changeObject(id,{shader, shaderAsset});
+    });
+  };
+  $('scene-use-shader').onclick = () => run(() => changeObject(selected, {shader:currentShader(), shaderAsset:undefined}));
   $('scene-new').onclick = () => {
     if (project.objects.length || project.assets.length || project.title !== 'Untitled scene') {
       if (!confirm('Replace the current draft with a new scene? Export it first to keep a copy.')) return;

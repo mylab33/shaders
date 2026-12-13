@@ -137,6 +137,13 @@ export function validateScene(scene) {
         object.asset = asset;
       }
     } else {
+      if (item.shaderEdits) {
+        object.shaderEdits = {};
+        for (const [index,source] of Object.entries(item.shaderEdits)) {
+          if (!/^(0|[1-9][0-9]{0,4})$/.test(index)) throw Error('Invalid shader index.');
+          object.shaderEdits[index] = string(source,262144);
+        }
+      }
       const assetType = type;
       if (assetTypes.get(asset) !== assetType) throw Error('Missing asset for ' + name + '.');
       object.asset = asset;

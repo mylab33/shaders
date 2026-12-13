@@ -1,7 +1,7 @@
 import {DEFAULT_SETTINGS} from './format.js?v=edges1';
 import {download, readFontFile} from './package.js?v=import-formats1';
-import {createScenePreview} from './scene-preview.js?v=scene-glb1';
-import {checkAssets, exportScene, newObject, newScene, validateScene, shapeDimensions, pruneUnusedAssets} from './scene-project.js?v=scene-glb1';
+import {createScenePreview} from './scene-preview.js?v=proc1';
+import {checkAssets, exportScene, newObject, newScene, validateScene, shapeDimensions, pruneUnusedAssets} from './scene-project.js?v=proc1';
 
 import {sampleMotion, advanceSceneLoop} from './scene-motion.js?v=scene-loop1';
 
@@ -301,6 +301,14 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, currentShade
         object.dimensions.forEach((v,i) => objectInput('dimensions'+i).value = v);
       }
       assetSelector.value = object.asset ?? '';
+      const sources = preview.shaderSources(object.id);
+      const shaderList = $('scene-shader-select');
+      const index = shaderList.dataset.object === object.id ? shaderList.selectedIndex : 0;
+      shaderList.replaceChildren(...sources.map((_,i) => new Option('Shader '+(i+1),String(i))));
+      shaderList.dataset.object = object.id;
+      shaderList.selectedIndex = Math.max(0,Math.min(index,sources.length-1));
+      $('scene-imported-shaders').hidden = !sources.length;
+      $('scene-shader-source').value = object.shaderEdits?.[shaderList.value] ?? sources[shaderList.selectedIndex] ?? '';
       const hasFont = project.assets.some(asset => asset.id === object.asset && asset.type === 'font');
       $('scene-geometry').hidden = !hasFont;
       if (hasFont) {
@@ -475,7 +483,7 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, currentShade
     const next = validateScene(cleaned.scene);
     checkAssets(next, cleaned.files);
     const updated = next.objects.find(item => item.id === id);
-    if (patch.geometry || patch.shader || prior.asset !== updated.asset || prior.text !== updated.text || prior.shape !== updated.shape ||
+    if (patch.shaderEdits || patch.geometry || patch.shader || prior.asset !== updated.asset || prior.text !== updated.text || prior.shape !== updated.shape ||
         String(prior.dimensions) !== String(updated.dimensions) || prior.sound?.asset !== updated.sound?.asset) {
       preview.insert(await preview.build(updated, cleaned.files.get(updated.asset), cleaned.files.get(updated.sound?.asset), next.assets.find(a => a.id === updated.asset)?.type));
     } else {
@@ -547,6 +555,17 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, currentShade
     await applySceneSettings({...readSceneSettings(),globalSound:undefined});
     report('Global sound removed.');
   });
+  $('scene-shader-select').onchange = event => {
+    const index = event.target.selectedIndex;
+    $('scene-shader-source').value = currentObject().shaderEdits?.[index] ?? preview.shaderSources(selected)[index];
+  };
+  $('scene-shader-source').onchange = event => {
+    const source = event.target.value, index = $('scene-shader-select').selectedIndex;
+    void run(async () => {
+      checkShader(source);
+      await changeObject(selected,{shaderEdits:{...currentObject().shaderEdits,[index]:source}});
+    },true);
+  };
   $('scene-use-shader').onclick = () => run(() => changeObject(selected, {shader:currentShader()}));
   $('scene-new').onclick = () => {
     if (project.objects.length || project.assets.length || project.title !== 'Untitled scene') {
@@ -593,7 +612,7 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, currentShade
     if (['name','shape','color','text','asset'].includes(name)) {
       const value = objectInput(name).value;
       if (name === 'shape') return {shape:value, dimensions:readVector('dimensions')};
-      if (name === 'asset') return {asset:value || undefined};
+      if (name === 'asset') return {asset:value || undefined,shaderEdits:undefined};
       return {[name]:name === 'name' ? value.trim() : value.normalize('NFC')};
     }
     if (['start','end','enter'].includes(name))

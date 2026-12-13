@@ -100,11 +100,6 @@
 <section data-section-panel="objects" hidden>
 <label>Object source <select id="scene-source"></select></label>
 <button id="scene-add-object" type="button" class="scene-primary">+ Add object</button>
-<div class="toolbar">
-<label>Effect <select id="scene-effect-type"><option value="snow">Snow</option><option value="smoke">Smoke</option></select></label>
-<label>Attach to <select id="scene-effect-target"></select></label>
-<button type="button" id="scene-add-effect">Add effect</button>
-</div>
 <div class="scene-object-picker">
 <label>Selected object <select id="scene-objects"></select></label>
 </div>
@@ -116,7 +111,8 @@
 <button type="button" data-scene-step="3"><span>3</span>Text</button>
 <button type="button" data-scene-step="4"><span>4</span>Animation</button>
 <button type="button" data-scene-step="5"><span>5</span>Sound</button>
-<button type="button" data-scene-step="6"><span>6</span>Motion</button>
+<button type="button" data-scene-step="6"><span>6</span>Effect</button>
+<button type="button" data-scene-step="7"><span>7</span>Motion</button>
 </nav>
 <form class="scene-object-form" id="scene-object-form" novalidate>
 <section class="scene-step-panel" data-scene-panel="1">
@@ -125,20 +121,12 @@
 </section>
 <section class="scene-step-panel" data-scene-panel="2" hidden>
 <h2>2 · Shape &amp; size</h2>
-<fieldset id="scene-effect-properties" hidden><legend id="scene-effect-name">Effect</legend>
-<div class="scene-fields">
-<label>Color <input name="effectColor" type="color"></label>
-<label>Size (m) <input name="effectSize" type="number" min=".005" max="2" step="any"></label>
-<label>Density (particles) <input name="effectDensity" type="number" min="1" max="512" step="1"></label>
-<label>Speed <input name="effectSpeed" type="number" min="0" max="5" step="any"></label>
-</div><div id="scene-effect-offset"></div>
-<button id="scene-remove-effect" type="button">Remove effect</button></fieldset>
 <div data-scene-type="shape" class="scene-shape-fields">
 <label>Shape <select name="shape"><option value="square">Square</option><option value="rectangle">Rectangle</option><option value="cylinder">Cylinder</option></select></label>
 <div id="scene-dimensions"></div>
 <label>Color <input name="color" type="color"></label>
 </div>
-<p data-scene-type="model" class="scene-hint">Imported objects have their own geometry. Adjust their scale in step 6.</p>
+<p data-scene-type="model" class="scene-hint">Imported objects have their own geometry. Adjust their scale in Motion.</p>
 </section>
 <section class="scene-step-panel" data-scene-panel="3" hidden>
 <h2>3 · Text</h2>
@@ -209,7 +197,19 @@
 </fieldset>
 </section>
 <section class="scene-step-panel" data-scene-panel="6" hidden>
-<h2>6 · Timeline movement</h2>
+<h2>6 · Effect</h2>
+<label>Effect <select name="effectType"><option value="">None</option><option value="snow">Snow</option><option value="smoke">Smoke</option></select></label>
+<fieldset id="scene-effect-properties" hidden><legend>Particle settings</legend>
+<div class="scene-fields">
+<label>Color <input name="effectColor" type="color"></label>
+<label>Size (m) <input name="effectSize" type="number" min=".005" max="2" step="any"></label>
+<label>Density (particles) <input name="effectDensity" type="number" min="1" max="512" step="1"></label>
+<label>Speed <input name="effectSpeed" type="number" min="0" max="5" step="any"></label>
+</div><div id="scene-effect-offset"></div>
+</fieldset>
+</section>
+<section class="scene-step-panel" data-scene-panel="7" hidden>
+<h2>7 · Timeline movement</h2>
 <div class="scene-fields">
 <label>Start (s) <input name="start" type="number" min="0" step="any" required></label>
 <label>End (s) <input name="end" type="number" min="0" step="any" placeholder="Until end"></label>
@@ -217,7 +217,7 @@
 <details><summary>Initial position, rotation &amp; scale</summary><div id="scene-object-transform"></div></details>
 </section>
 </form>
-<div id="scene-motion-panel" data-scene-panel="6" hidden>
+<div id="scene-motion-panel" data-scene-panel="7" hidden>
 <fieldset class="scene-section" id="scene-motion"><legend>Motion keyframes</legend>
 <p class="scene-hint">Choose a time and edit position, rotation or interpolation to create or update a keyframe automatically.</p>
 <div class="scene-fields">
@@ -276,4 +276,4 @@
 <div id="scene-tracks" class="scene-tracks"></div>
 </section>
 </section></main>
-<script type="module" src="./src/main.js?v=effects1"></script></body></html>
+<script type="module" src="./src/main.js?v=object-effect1"></script></body></html>

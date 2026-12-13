@@ -102,9 +102,11 @@ the next GLB export. Source changes are saved with the scene draft.
 
 ### Snow and Smoke
 
-In Scenes → Objects choose an effect, select Scene or a scene object under
-Attach to, and click Add effect. Shape holds the particle color, size in
-meters, density (particle count), speed and local offset. The local draft
+In Scenes → Objects, select an object and open Effect. Choose Snow or Smoke,
+then adjust color, size in meters, density (particle count), speed and local
+offset. Choose None to detach the effect. For an independent emitter, choose
+Snow emitter or Smoke emitter under Object source and click Add object.
+The local draft
 and scene ZIP keep these settings and the generated seed.
 
 Scene GLBs store emitters as nodes with the optional

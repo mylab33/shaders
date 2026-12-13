@@ -310,7 +310,6 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, ai, restore,
       $('scene-imported-shaders').hidden = !sources.length;
       $('scene-shader-source').value = object.shaderEdits?.[shaderList.value] ?? sources[shaderList.selectedIndex] ?? '';
       inspector.querySelector('[data-scene-step="3"]').hidden=object.type==='effect';
-      inspector.querySelector('[data-scene-step="2"]').hidden = object.type === 'effect';
       const effectType = objectInput('effectType');
       effectType.options[0].disabled = object.type === 'effect';
       effectType.value = object.effect?.type ?? '';

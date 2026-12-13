@@ -1,3 +1,4 @@
+import {parseFont,buildGeometry,buildPreviewEdges} from './geometry.js?v=edges1';
 import * as THREE from 'three';
 import {sampleMotion, sampleAnimation} from './scene-motion.js?v=scene-loop1';
 import {canvasPointer} from './preview-fullscreen.js';
@@ -192,7 +193,55 @@ export function createScenePreview({canvas, checkShader, makeMaterial, onSelect,
     };
   }
 
-  async function build(object, file, soundFile) {
+  const fontCache = new WeakMap();
+  function getFont(file) {
+    if (!fontCache.has(file)) fontCache.set(file, file.arrayBuffer().then(bytes => parseFont(bytes).font));
+    return fontCache.get(file);
+  }
+
+  async function buildFontText(root, object, file) {
+    const font = await getFont(file);
+    const settings = {...DEFAULT_SETTINGS,...object.geometry};
+    const shader = object.shader;
+    if (shader) checkShader(shader.source);
+    const characters = [...object.text];
+    const animated = [];
+    let x = 0, previous;
+    for (const [index,char] of characters.entries()) {
+      const glyph = font.charToGlyph(char);
+      if (!glyph.index && char.trim()) throw Error('Font lacks ' + char + '.');
+      if (previous) x += font.getKerningValue(previous,glyph) / font.unitsPerEm;
+      if (char.trim()) {
+        const geometry = buildGeometry(font,char,settings);
+        const colors = [settings.front,settings.back,settings.side];
+        const materials = colors.map((color,face) => shader
+          ? makeMaterial(shader.source,{...settings,...shader},face,settings.previewEdges)
+          : new THREE.MeshStandardMaterial({color,side:THREE.DoubleSide}));
+        const mesh = new THREE.Mesh(geometry,materials);
+        root.add(mesh);
+        const box = glyph.getBoundingBox();
+        mesh.position.set(x + (box.x1+box.x2)/(2*font.unitsPerEm), (box.y1+box.y2)/(2*font.unitsPerEm),0);
+        if (settings.previewEdges) {
+          mesh.add(new THREE.LineSegments(buildPreviewEdges(geometry),
+            new THREE.LineBasicMaterial({color:settings.previewEdgeColor ?? '#9ce7e1'})));
+        }
+        if (shader) animated.push({index,char,materials});
+      }
+      x += (glyph.advanceWidth ?? font.unitsPerEm) / font.unitsPerEm;
+      previous = glyph;
+    }
+    return time => {
+      for (const {index,char,materials} of animated) {
+        const sample = temporalSample(time*shader.speed,shader,index,characters.length,char.codePointAt(0));
+        for (const {uniforms} of materials) {
+          uniforms.iTime.value = uniforms.u_time.value = shader.speed ? sample.time : 0;
+          uniforms.u_phase.value = shader.speed ? sample.phase : 0;
+        }
+      }
+    };
+  }
+
+  async function build(object, file, soundFile, assetType) {
     const root = new THREE.Group();
     root.userData.sceneId = object.id;
     const local = new THREE.Group();
@@ -209,7 +258,7 @@ export function createScenePreview({canvas, checkShader, makeMaterial, onSelect,
         if (object.asset && object.text.trim()) {
           entry.text = new THREE.Group();
           local.add(entry.text);
-          entry.animate = await buildText(entry.text, object, file);
+          entry.animate = await (assetType === 'font' ? buildFontText : buildText)(entry.text, object, file);
           entry.textFit = fitTextToDimensions(entry.text, object.dimensions);
         }
       }
@@ -323,7 +372,7 @@ export function createScenePreview({canvas, checkShader, makeMaterial, onSelect,
   }
 
   return {
-    scene, camera, build, getAlphabet, disposal:entry => dispose(entry.root), stopAudio,
+    scene, camera, build, getFont, getAlphabet, disposal:entry => dispose(entry.root), stopAudio,
     buildGlobalSound, setGlobalSound, updateGlobalSound,
     async resumeAudio() { const context = getListener().context; if (context.state !== 'running') await context.resume(); },
     setActive(value) { active = value; updateControls(); },

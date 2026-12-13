@@ -4,13 +4,10 @@ import {convertShader} from './import-shader.js';
 
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
-import {DEFAULT_SETTINGS,NEUTRAL_MATERIAL,characters,glyphId} from './format.js?v=edges1';
-import {FONT_OPTIONS,loadFont,parseFont,buildGeometry,buildPreviewEdges} from './geometry.js?v=edges1';
-import {buildAlphabetArchive,exportPackage,readFontFile,readMaterialFile} from './package.js?v=import-formats1';
-import {initSceneEditor} from './scene-editor.js?v=scene-direct-tabs1';
+import {DEFAULT_SETTINGS,NEUTRAL_MATERIAL} from './format.js?v=edges1';
+import {download,readMaterialFile} from './package.js?v=import-formats1';
+import {initSceneEditor} from './scene-editor.js?v=scene-fonts1';
 import {initAI} from './ai.js?v=scenes2';
-import {initPhotoEditor,isPhotoFile} from './photo-editor.js?v=local-files1';
-import {outlineFont} from './photo-glyphs.js?v=photo2';
 
 const $=id=>document.getElementById(id);
 for(const button of document.querySelectorAll('[data-file-input]')){
@@ -18,12 +15,7 @@ for(const button of document.querySelectorAll('[data-file-input]')){
 }
 const status=$('status'),source=$('source'),sourceRefine=$('source-refine');
 const errors=$('errors'),errorsRefine=$('errors-refine');
-let creationMode='texture',textureGeometry=null;
-let settings={...DEFAULT_SETTINGS},glyphs=characters(),selected='A';
-let photoOutlines=null,photoDraft=null;
-let fontData=null,geometryCache=new Map(),loadedPackage=null,fontRequest=0;
-let previewEdges=null;
-const edgeMaterial=new THREE.LineBasicMaterial({transparent:true,depthWrite:false,toneMapped:false});
+let settings={...DEFAULT_SETTINGS};
 let activeSource=NEUTRAL_MATERIAL,activeMaterials=[],mesh=null,step=0,clock=0,previous=performance.now();
 source.value=NEUTRAL_MATERIAL;sourceRefine.value=source.value;
 
@@ -31,18 +23,15 @@ function announce(message,isError=false){
  status.textContent=message;status.style.color=isError?'#ffa5af':'#aaf3d7';
 }
 function showStep(index){
- const flow=[1,3,0,2,4];step=flow.includes(index)?index:1;
+ const flow=[1,3,4];step=flow.includes(index)?index:1;
  document.querySelectorAll('[data-panel]').forEach(p=>p.hidden=Number(p.dataset.panel)!==step);
  document.querySelectorAll('[data-step]').forEach(b=>b.setAttribute('aria-current',Number(b.dataset.step)===step?'step':'false'));
  $('prev-step').disabled=step===1;$('next-step').disabled=step===4;
- const mode=[1,3].includes(step)?'texture':'alphabet';
- if(mode!==creationMode||!mesh){creationMode=mode;if(mode==='texture')renderTexture();else{textureGeometry?.dispose();textureGeometry=null;renderSelected();}}
- $('selected-title').hidden=editingScene||mode==='texture';
- $('glyph-grid').hidden=editingScene||mode==='texture';document.querySelector('.grid-title').hidden=$('glyph-grid').hidden;
+ if(!mesh)renderTexture();
 }
 document.querySelectorAll('[data-step]').forEach(b=>b.onclick=()=>showStep(Number(b.dataset.step)));
-$('prev-step').onclick=()=>showStep(({3:1,0:3,2:0,4:2})[step]??1);
-$('next-step').onclick=()=>showStep(({1:3,3:0,0:2,2:4})[step]??4);
+$('prev-step').onclick=()=>showStep(({3:1,4:3})[step]??1);
+$('next-step').onclick=()=>showStep(({1:3,3:4})[step]??4);
 
 const canvas=$('canvas');
 const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'});
@@ -89,7 +78,7 @@ function updateUniforms(){
    const u=activeMaterials[i].uniforms;
    u.uPrimary.value.set(settings.baseColor);u.uSecondary.value.set(settings.side);
    u.uScale.value=Number(settings.scale);u.uFaceTint.value.set([settings.front,settings.back,settings.side][i]);
-   const sample=temporalSample(clock,settings,creationMode==='texture'?0:Math.max(0,glyphs.indexOf(selected)),glyphs.length,selected.codePointAt(0));
+   const sample=temporalSample(clock,settings,0,1,0);
    u.iTime.value=sample.time;u.u_time.value=sample.time;u.u_phase.value=sample.phase;
  }
 }
@@ -108,9 +97,9 @@ function makeMaterial(code, configuration, index, edges=false){
 function compile(){
  try{
    checkShader(source.value);
-   const materials=[0,1,2].map(index=>makeMaterial(source.value,settings,index,Boolean(previewEdges))),old=activeMaterials;
+   const materials=[0,1,2].map(index=>makeMaterial(source.value,settings,index,false)),old=activeMaterials;
    activeMaterials=materials;activeSource=source.value;updateUniforms();
-   if(mesh)mesh.material=creationMode==='texture'?materials[0]:materials;
+   if(mesh)mesh.material=materials[0];
    old.forEach(m=>m.dispose());
    errors.textContent='';errorsRefine.textContent='';
    sourceRefine.value=source.value;
@@ -136,219 +125,21 @@ for(const editor of [source,sourceRefine])editor.addEventListener('keydown',e=>{
 });
 compile();
 
-const profileControls=[...document.querySelectorAll('[data-profile]')];
+const controls={'base-color':'baseColor',palette:'palette','texture-style':'style','texture-scale':'scale',
+ speed:'speed',duration:'duration','phase-mode':'phaseMode','phase-spread':'phaseSpread'};
 function readControls(){
- for(const input of profileControls){
-  if(Number.isFinite(input.valueAsNumber))settings[input.dataset.profile]=input.valueAsNumber;
+ for(const [id,key] of Object.entries(controls)){
+  const input=$(id);
+  settings[key]=['number','range'].includes(input.type)?input.valueAsNumber:input.value;
  }
- settings={
-  ...settings,baseColor:$('base-color').value,extras:$('extra-accents').checked,punctuation:$('extra-punctuation').checked,
-  weight:$('font-weight').value,italic:$('font-italic').checked,
-  palette:$('palette').value,style:$('texture-style').value,
-  scale:Number($('texture-scale').value),
-  ...temporalSettings({speed:$('speed').value,duration:$('duration').value,
-   phaseMode:$('phase-mode').value,phaseSpread:$('phase-spread').value}),
-  extrusion:$('extrusion').value,
-  depth:Number($('depth').value),bevel:Number($('bevel').value),
-  radius:Number($('radius').value),segments:Number($('segments').value),
-  twist:Number($('twist').value),front:$('front').value,back:$('back').value,side:$('side').value
- };
+ Object.assign(settings,temporalSettings(settings));
 }
 function writeControls(){
- for(const [id,value] of [['base-color',settings.baseColor],['extra-accents',settings.extras],['extra-punctuation',settings.punctuation],
- ['font-weight',settings.weight],['font-italic',settings.italic],['palette',settings.palette],
- ['texture-style',settings.style],['texture-scale',settings.scale],
- ['duration',settings.duration],['phase-mode',settings.phaseMode],
- ['phase-spread',settings.phaseSpread],['speed',settings.speed],['extrusion',settings.extrusion],['depth',settings.depth],
- ['bevel',settings.bevel],['radius',settings.radius],['segments',settings.segments],
- ['twist',settings.twist],['front',settings.front],['back',settings.back],['side',settings.side]]){
-  const element=$(id);if(element.type==='checkbox')element.checked=Boolean(value);else element.value=value;
- }
- for(const input of profileControls)input.value=settings[input.dataset.profile];
- $('preview-edge-color').disabled=!$('preview-edges').checked;
+ for(const [id,key] of Object.entries(controls))$(id).value=settings[key];
  $('texture-scale-value').textContent=Number(settings.scale).toFixed(1);
- updateParameters();updateSpeedLabel();
+ updateSpeedLabel();
 }
-function updateParameters(){
- const mode=$('extrusion').value;
- for(const label of document.querySelectorAll('[data-modes]'))label.hidden=label.dataset.modes!==mode;
- for(const label of document.querySelectorAll('[data-for]')){
-   const key=label.dataset.for;
-   label.hidden=(key==='depth'&&mode==='Flat')||(key==='bevel'&&mode!=='Bevel')||
-     (key==='radius'&&!['Outline','Inflated'].includes(mode))||
-     (key==='twist'&&mode!=='Twist')||
-     (key==='segments'&&mode==='Flat');
- }
-}
-function removePreviewEdges(){
- if(!previewEdges)return;
- previewEdges.removeFromParent();
- previewEdges.geometry.dispose();
- previewEdges=null;
- for(const material of activeMaterials)material.polygonOffset=false;
-}
-function updatePreviewEdges(){
- const enabled=$('preview-edges').checked,color=$('preview-edge-color');
- color.disabled=!enabled;
- if(!enabled||creationMode==='texture'||!mesh){removePreviewEdges();return;}
- edgeMaterial.color.set(color.value);
- if(previewEdges)return;
- previewEdges=new THREE.LineSegments(buildPreviewEdges(mesh.geometry),edgeMaterial);
- previewEdges.renderOrder=1;
- mesh.add(previewEdges);
- for(const material of activeMaterials)material.polygonOffset=true;
-}
-$('preview-edges').addEventListener('change',updatePreviewEdges);
-$('preview-edge-color').addEventListener('input',updatePreviewEdges);
-
-function clearCache(){
- removePreviewEdges();
- if(mesh){scene.remove(mesh);mesh=null;}
- for(const geometry of geometryCache.values())geometry.dispose();
- geometryCache.clear();
-}
-function geometryFor(character){
- if(geometryCache.has(character))return geometryCache.get(character);
- if(!fontData)throw Error('Font not loaded');
- const geo=buildGeometry(fontData.font,character,settings);
- geometryCache.set(character,geo);return geo;
-}
-async function renderSelected(){
- try{
-  if(creationMode==='texture'){renderTexture();return;}
-  updateGlyphSelection();
-  if(photoOutlines&&!Object.hasOwn(photoOutlines,selected)){
-   removePreviewEdges();
-   if(mesh)scene.remove(mesh);
-   mesh=null;
-   $('selected-title').textContent=selected+' · Missing outline';
-   announce('Capture or generate '+selected+' in Alphabet.');
-   return;
-  }
-  const geometry=geometryFor(selected),next=new THREE.Mesh(geometry,activeMaterials);
-  removePreviewEdges();
-  if(mesh)scene.remove(mesh);
-  mesh=next;scene.add(next);updatePreviewEdges();updateUniforms();
-  $('selected-title').textContent=selected+' · '+glyphId(selected);
-  announce('Ready · '+glyphs.length+' characters');
- }catch(e){announce(String(e.message),true);}
-}
-function updateGlyphSelection(){
- document.querySelectorAll('#glyph-grid button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.char===selected)));
- photoEditor.syncControls();
-}
-function renderGrid(){
- const container=$('glyph-grid');container.replaceChildren();
- $('glyph-count').textContent=glyphs.length+' glyphs';$('grid-count').textContent=String(glyphs.length);
- for(const char of glyphs){
-  const button=document.createElement('button');button.type='button';button.dataset.char=char;
-  button.textContent=char;button.title=glyphId(char);button.setAttribute('aria-pressed',String(char===selected));
-  if(photoOutlines){
-   const origin=photoOutlines[char]?.source||'missing';
-   button.dataset.origin=origin;
-   const label=origin==='captured'?'From photo':origin==='generated'?'Generated':'Missing outline';
-   button.title=glyphId(char)+' · '+label;
-   button.setAttribute('aria-label',char+' · '+label);
-  }
-  button.style.fontFamily='ShaderLabActive, sans-serif';
-  button.onclick=()=>{selected=char;renderSelected();};container.append(button);
- }
-}
-function rebuildAlphabet(){
- readControls();
- glyphs=characters(settings.extras,settings.punctuation,$('custom-chars').value+Object.keys(photoOutlines||{}).join('')).slice(0,512);
- if(!glyphs.includes(selected))selected='A';
- clearCache();renderGrid();renderSelected();photoEditor.syncControls();
-}
-let fontFace;
-async function installGridFont(data){
- try{
-   const face=new FontFace('ShaderLabActive',data.bytes.slice(0));
-   await face.load();
-   if(fontData!==data)return;
-   if(fontFace)document.fonts.delete(fontFace);
-   document.fonts.add(face);fontFace=face;
- }catch(e){console.warn('FontFace preview fallback',e);}
-}
-function setPhotoFont(outlines, character){
- const data=outlineFont(outlines);
- data.bytes=data.font.toArrayBuffer();
- ++fontRequest;
- photoOutlines=photoDraft=outlines;loadedPackage=null;fontData=data;
- settings.family=data.name;fontSelector.value='__photo__';
- if(character)selected=character;
- updateFontControls();
- rebuildAlphabet();
- installGridFont(data);
- scheduleSave();
-}
-function updateFontControls(){
- $('font-weight').disabled=$('font-italic').disabled=Boolean(photoOutlines);
- const option=fontSelector.querySelector('[value=__photo__]');
- option.hidden=!photoDraft;
-}
-function clearPhotoFont(){
- if(!photoOutlines)return;
- photoOutlines=null;
- photoEditor.restore(photoDraft,false);
- updateFontControls();rebuildAlphabet();
-}
-async function chooseFont(url){
- const ticket=++fontRequest;announce('Loading font…');
- try{
-  const data=await loadFont(url);if(ticket!==fontRequest)return;
-  fontData=data;loadedPackage=null;clearPhotoFont();
-  await installGridFont(data);if(ticket!==fontRequest)return;
-  settings.family=data.name;clearCache();renderSelected();scheduleSave();
- }catch(e){announce('Font unavailable : '+e.message,true);}
-}
-const fontSelector=$('font-family');
-for(const [label,url] of FONT_OPTIONS)fontSelector.add(new Option(label,url));
-fontSelector.add(new Option('Imported font','__import__'));
-fontSelector.add(new Option('Street Lettering','__photo__'));
-fontSelector.querySelector('[value=__photo__]').hidden=true;
-fontSelector.onchange=()=>{
- if(photoEditor.isGenerating()){fontSelector.value='__photo__';return;}
- if(fontSelector.value==='__photo__'&&photoDraft){
-  photoEditor.restore(photoDraft);
-  setPhotoFont(photoDraft,Object.keys(photoDraft)[0]);
- }else if(!fontSelector.value.startsWith('__'))chooseFont(fontSelector.value);
-};
-$('font-file').onchange=async e=>{
- const file=e.target.files?.[0];
- e.target.value='';
- if(!file||photoEditor.isGenerating())return;
- if(isPhotoFile(file)){
-  ++fontRequest;
-  photoEditor.selectImage(file);
-  return;
- }
- photoEditor.clearSelection();
- const ticket=++fontRequest;
- try{
-  const {bytes,name}=await readFontFile(file);
-  if(ticket!==fontRequest||photoEditor.isGenerating())return;
-  const data=parseFont(bytes,name);
-  fontData=data;settings.family=data.name;fontSelector.value='__import__';loadedPackage=null;clearPhotoFont();
-  await installGridFont(data);if(ticket!==fontRequest)return;clearCache();renderSelected();scheduleSave();
-  announce(data.name+' imported.');
- }catch(error){if(ticket===fontRequest)announce(error.message,true);}
-};
-$('font-weight').onchange=()=>{
- const isInter=fontSelector.value.includes('/inter'),prefix=isInter?'Inter':'Roboto';
- const bold=$('font-weight').value==='700',italic=$('font-italic').checked;
- const found=FONT_OPTIONS.find(o=>o[0].startsWith(prefix)&&o[0].includes(italic?'Italic':bold?'Bold':'Regular'));
- if(found){fontSelector.value=found[1];chooseFont(found[1]);}
- readControls();
-};
-$('font-italic').onchange=()=>{$('font-weight').onchange();};
-for(const id of ['extra-accents','extra-punctuation','custom-chars'])$(id).addEventListener('change',rebuildAlphabet);
-for(const id of ['extrusion','depth','bevel','radius','segments','twist',...profileControls.map(input=>input.id)]){
- $(id).addEventListener('change',()=>{
-  readControls();updateParameters();clearCache();renderSelected();
- });
-}
-for(const id of ['base-color','palette','texture-style','texture-scale','speed','duration','phase-mode','phase-spread','front','back','side']){
+for(const id of ['base-color','palette','texture-style','texture-scale','speed','duration','phase-mode','phase-spread' ]){
  $(id).addEventListener('input',()=>{
    readControls();$('texture-scale-value').textContent=Number(settings.scale).toFixed(1);
    clock=Math.min(clock,settings.duration);
@@ -430,33 +221,21 @@ const shaderHistory=[];
 const undo=$('undo-refine');
 function rememberShader(code){if(code!==activeSource){try{checkShader(code);shaderHistory.push(code);if(shaderHistory.length>50)shaderHistory.shift();undo.disabled=false;}catch{}}}
 undo.onclick=()=>{if(!shaderHistory.length||document.querySelector('[aria-busy=true]'))return;source.value=shaderHistory.pop();compile();undo.disabled=!shaderHistory.length;};
-const ai=initAI({source,errors,compile,onBeforeChange:rememberShader,configuration:()=>({...settings,temporal:temporalContract(settings),mode:creationMode,seamless:settings.seamless===true,previewShape:'Plane',
- fontName:fontData?.name,characters:glyphs.length,referenceUsed:Boolean($('reference-preview').src)}),
+const ai=initAI({source,errors,compile,onBeforeChange:rememberShader,configuration:()=>({...settings,temporal:temporalContract(settings),mode:'texture',seamless:settings.seamless===true,previewShape:'Plane',
+ referenceUsed:Boolean($('reference-preview').src)}),
  onSuccess:()=>{sourceRefine.value=source.value;showStep(3);scheduleSave();}});
-const photoEditor=initPhotoEditor({targets:()=>glyphs,selected:()=>selected,onChange:setPhotoFont,ai,
- useMaterialReference:url=>{ai.useReference(url,'Lettering photo · sent during material generation.');showStep(1);scheduleSave();}});
-function alphabetOptions(onProgress){
- if(!fontData)throw Error('Load a font first.');
- if(photoEditor.isGenerating())throw Error('Wait for glyph generation to finish.');
- if(photoOutlines){
-  const missing=glyphs.filter(character=>!Object.hasOwn(photoOutlines,character)).length;
-  if(missing)throw Error(missing+' glyphs are missing. Complete the Alphabet before exporting.');
- }
- if(source.value!==activeSource||errors.textContent)throw Error('Fix GLSL before exporting.');
+function currentShader(){
+ checkShader(source.value);
  readControls();
- const snapshot={...settings,seamless:settings.seamless===true}, exportFont=fontData;
- return {glyphs:[...glyphs],geometryFor:character=>buildGeometry(exportFont.font,character,snapshot),
-  disposeGeometry:true,settings:snapshot,fontData:exportFont,source:activeSource,full:true,onProgress};
+ return {source:source.value, baseColor:settings.baseColor, scale:settings.scale, speed:settings.speed,
+  duration:settings.duration,phaseMode:settings.phaseMode,phaseSpread:settings.phaseSpread,side:settings.side};
 }
-async function doExport(){
- const button=$('export-all'),progress=$('export-status');button.disabled=true;
+$('export-all').onclick=()=>{
  try{
-  const options=alphabetOptions((done,total)=>{button.textContent='Exporting… '+done+'/'+total;});
-  await exportPackage(options);
-  progress.textContent='Full package exported · '+options.glyphs.length+' glyphs.';
- }catch(e){progress.textContent='Export error: '+e.message;}finally{button.disabled=false;button.textContent='Export Full (ZIP)';}
-}
-$('export-all').onclick=doExport;
+  download(new Blob([currentShader().source],{type:'text/plain'}),'material.glsl');
+  $('export-status').textContent='material.glsl exported.';
+ }catch(error){$('export-status').textContent=error.message;}
+};
 let deferredInstall=null;
 window.addEventListener('beforeinstallprompt',e=>{
  e.preventDefault();deferredInstall=e;$('install-app').hidden=false;
@@ -465,10 +244,8 @@ $('install-app').onclick=async()=>{if(!deferredInstall)return;await deferredInst
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(console.warn);
 
 function renderTexture(){
- removePreviewEdges();
  if(mesh)scene.remove(mesh);
- textureGeometry?.dispose();
- textureGeometry=new THREE.PlaneGeometry(1.4,1.4);
+ const textureGeometry=new THREE.PlaneGeometry(1.4,1.4);
  mesh=new THREE.Mesh(textureGeometry,activeMaterials[0]);scene.add(mesh);updateUniforms();
 }
 
@@ -507,18 +284,15 @@ $('import-paste').onclick=async()=>{
 
 
 $('texture-editor').hidden=false;
-$('export-heading').textContent='Export Full';
-$('export-description').textContent='Complete ZIP: all glyph GLBs, shared GLSL material, parameters, source font and manifest.';
 const dbPromise=new Promise((resolve,reject)=>{const r=indexedDB.open('shaderlab-sessions',1);r.onupgradeneeded=()=>r.result.createObjectStore('sessions',{keyPath:'id'});r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
-const draftId='working-draft';
+const draftId='material-draft-v1';
 let restoring=true,saving=false,saveAgain=false,saveTimer;
-const draftFields=['custom-chars','ai-prompt','refine-prompt','ai-effort','photo-direction','preview-edges','preview-edge-color'];
+const draftFields=['ai-prompt','refine-prompt','ai-effort'];
 function dbOp(mode,fn){return dbPromise.then(db=>new Promise((resolve,reject)=>{const tx=db.transaction('sessions',mode),r=fn(tx.objectStore('sessions'));tx.oncomplete=()=>resolve(r.result);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error); }));}
 function snapshot(){
  readControls();
  return {id:draftId,updated:Date.now(),settings:{...settings},source:activeSource,history:[...shaderHistory],
-  glyphs:[...glyphs],selected,step,photoDraft,photoActive:Boolean(photoOutlines),
-  font:fontData&&!photoOutlines?{bytes:fontData.bytes,name:fontData.name}:null,
+  step,
   fields:Object.fromEntries(draftFields.map(id=>[id,$(id).type==='checkbox'?$(id).checked:$(id).value]))};
 }
 async function saveDraft(){
@@ -548,8 +322,6 @@ async function restoreDraft(){
   if(record){
    settings={...DEFAULT_SETTINGS,...record.settings,...restoreTemporalSettings(record.settings)};
    settings.seamless=(record.settings?.seamless??record.fields?.seamless)===true;
-   glyphs=record.glyphs||characters();
-   selected=record.selected||'A';
    shaderHistory.push(...(record.history||[]));
    undo.disabled=!shaderHistory.length;
    for(const id of draftFields){
@@ -557,21 +329,10 @@ async function restoreDraft(){
     if(value===undefined)continue;
     if(element.type==='checkbox')element.checked=value;else element.value=value;
    }
-   photoDraft=record.photoDraft||null;
-   photoEditor.restore(photoDraft,record.photoActive);
    writeControls();
-   updateFontControls();
-   if(record.photoActive&&photoDraft)setPhotoFont(photoDraft);
-   else if(record.font){
-    fontData=parseFont(record.font.bytes,record.font.name);
-    fontSelector.value=FONT_OPTIONS.find(([label])=>label===fontData.name)?.[1]||'__import__';
-    installGridFont(fontData);
-   }
    source.value=record.source||NEUTRAL_MATERIAL;
    compile();
-   renderGrid();
    showStep(record.step??1);
-   if(creationMode==='texture')renderTexture();else if(fontData)renderSelected();
   }
  }catch(error){
   warning=error.message;
@@ -580,24 +341,20 @@ async function restoreDraft(){
   restoring=false;
   workspace.inert=false;
  }
- if(!fontData)await chooseFont(FONT_OPTIONS[0][1]);
  if(oldDraft)await saveDraft();
  if(warning)announce('Local draft could not be restored: '+warning,true);
 }
 document.addEventListener('input',e=>{if(!editingScene&&e.target.id!=='key-password')scheduleSave();});
 document.addEventListener('change',e=>{if(!editingScene&&!e.target.closest('#key-dialog'))scheduleSave();});
-document.addEventListener('click',e=>{if(e.target.closest('[data-step],#prev-step,#next-step,#glyph-grid,#undo-refine'))scheduleSave();});
+document.addEventListener('click',e=>{if(e.target.closest('[data-step],#prev-step,#next-step,#undo-refine'))scheduleSave();});
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden&&saveTimer){clearTimeout(saveTimer);saveTimer=undefined;saveDraft();}
 });
-writeControls();renderGrid();showStep(1);restoreDraft();
+writeControls();showStep(1);restoreDraft();
 
 sceneEditor=initSceneEditor({
  canvas,checkShader,makeMaterial,ai,
- alphabetArchive:async onProgress=>{
-  const options=alphabetOptions(onProgress);
-  return {name:options.fontData.name+'.vxa.zip', file:await buildAlphabetArchive(options)};
- },
+ currentShader,
  restore:()=>dbOp('readonly',store=>store.get('scene-draft-v2')),
  save:record=>dbOp('readwrite',store=>store.put({...record,id:'scene-draft-v2'}))
 });
@@ -611,9 +368,6 @@ function setWorkspace(value){
  for(const id of ['material-editor','material-preview-header','material-preview-foot'])$(id).hidden=editingScene;
  $('workspace-material').setAttribute('aria-pressed',String(!editingScene));
  $('workspace-scene').setAttribute('aria-pressed',String(editingScene));
- $('selected-title').hidden=editingScene||creationMode==='texture';
- $('glyph-grid').hidden=editingScene||creationMode==='texture';
- document.querySelector('.grid-title').hidden=$('glyph-grid').hidden;
  $('status').hidden=editingScene;
  $('canvas').setAttribute('aria-describedby',editingScene?'scene-controls':'fullscreen-help');
 }

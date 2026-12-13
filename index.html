@@ -5,7 +5,7 @@
 <title>ShaderLab · Material Studio</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="./style.css?v=scene-direct-tabs1">
+<link rel="stylesheet" href="./style.css?v=scene-fonts1">
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.181.2/build/three.module.js",
 "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.181.2/examples/jsm/",
@@ -27,36 +27,7 @@
 <small>Key sent directly to the API from your browser, without a backend. Use a restricted key.</small>
 <div class="toolbar"><button type="submit">Connect</button><button type="button" id="key-skip">Cancel</button></div><p id="key-message" role="status"></p></form></dialog>
 <main><section class="editor" id="material-editor">
-<nav id="steps" aria-label="Creation"><button data-step="1">1 · Texture</button><button data-step="3">2 · Refine</button><button data-step="0">3 · Alphabet</button><button data-step="2">4 · Extrusion</button><button data-step="4">5 · Export</button></nav>
-<section class="step-panel" data-panel="0"><h2>Full alphabet <span id="glyph-count">62 glyphs</span></h2>
-<label>Font <select id="font-family"></select></label>
-<button id="font-upload" type="button" data-file-input="font-file" aria-describedby="font-import-help">Import font or photo…</button>
-<input id="font-file" type="file" hidden>
-<p id="font-import-help" class="subtle">TTF, OTF, WOFF, font ZIP, PNG, JPEG or WebP.</p>
-<button id="photo-convert" type="button" hidden>Convert photo with OpenAI</button>
-<p id="photo-generation-status" class="subtle" role="status"></p>
-<button id="photo-cancel" type="button" hidden>Cancel photo conversion</button>
-<div id="photo-tools" class="photo-tools" hidden>
-<div id="photo-summary" class="subtle"></div>
-<div class="photo-legend"><span data-origin="captured">Photo</span><span data-origin="generated">Generated</span><span data-origin="missing">Missing</span></div>
-<label>Style guidance <input id="photo-direction" maxlength="500" placeholder="Keep the angular cuts and heavy strokes"></label>
-<div class="toolbar"><button id="photo-complete" type="button">Generate missing glyphs</button><button id="photo-reference" type="button" hidden>Use photo as material reference</button></div>
-<fieldset id="photo-adjust" hidden>
-<legend id="photo-adjust-title">Selected glyph</legend>
-<div class="photo-adjust-grid">
-<label>Width (%) <input id="photo-width" type="number" min="50" max="150" value="100"></label>
-<label>Height (%) <input id="photo-height" type="number" min="50" max="150" value="100"></label>
-<label>Vertical offset <input id="photo-offset" type="number" min="-250" max="250" value="0"></label>
-</div>
-<div class="toolbar"><button id="photo-apply" type="button">Apply adjustments</button><button id="photo-generate-one" type="button">Generate selected glyph</button></div>
-</fieldset>
-</div>
-<label>Weight <select id="font-weight"><option value="400">Regular 400</option><option value="700">Bold 700</option></select></label>
-<label class="check"><input id="font-italic" type="checkbox"> Italic</label>
-<label class="check"><input id="extra-accents" type="checkbox"> Accents (Extended Latin)</label>
-<label class="check"><input id="extra-punctuation" type="checkbox"> Punctuation</label>
-<label>Additional characters <input id="custom-chars" placeholder="ñ ¡ ¿ ß …"></label>
-<p class="subtle">A–Z, a–z, 0–9 : always included. Geometry follows font outlines.</p></section>
+<nav id="steps" aria-label="Creation"><button data-step="1">1 · Texture</button><button data-step="3">2 · Refine</button><button data-step="4">3 · Export</button></nav>
 <section class="step-panel" data-panel="1" hidden><h2 id="material-heading">Texture</h2><details><summary>Import external shader</summary><button type="button" data-file-input="material-file">Import GLSL, VXMAT or ShaderLab ZIP…</button><input id="material-file" type="file" hidden><label>Paste GLSL or Shadertoy source<textarea id="external-source" rows="8" spellcheck="false"></textarea></label><button id="import-paste" type="button">Convert and import</button><p id="import-status" role="status"></p></details>
 <div id="texture-editor" style="display:grid;gap:13px"><label>Base color <input id="base-color" type="color" value="#bcbcbc"></label><label>Palette <select id="palette"><option>Neutral</option><option>Warm</option><option>Cool</option><option>Monochrome</option><option>Vibrant</option></select></label>
 <label>Style <select id="texture-style"><option>Neutral</option><option>Organic</option><option>Geometric</option><option>Metallic</option><option>Neon</option><option>Stone</option></select></label>
@@ -71,33 +42,6 @@
 <p>Model <strong>GPT-6.2 Sol</strong></p>
 <label>Effort <select id="ai-effort"><option>low</option><option selected>medium</option><option>high</option></select></label>
 <div class="toolbar"><button id="ai-test">Test key</button><button id="ai-clear">Disconnect</button></div></details></div></section>
-<section class="step-panel" data-panel="2" hidden><h2>Real geometry</h2>
-<label>Extrusion <select id="extrusion"><option>Flat</option><option>Linear</option><option>Bevel</option><option>Inflated</option><option>Twist</option><option>Outline</option><option>Taper</option><option>Sweep</option><option>Stepped</option><option>Layered</option><option>Fluted</option><option>Balloon</option></select></label>
-<div class="parameters"><label data-for="depth">Depth <input id="depth" type="number" min=".001" max="2" step=".001" value=".10"></label>
-<label data-for="bevel">Bevel <input id="bevel" type="number" min="0" max=".2" step=".005" value=".04"></label>
-<label data-for="radius">Radius <input id="radius" type="number" min=".002" max=".4" step=".005" value=".06"></label>
-<label data-for="segments">Segments <input id="segments" type="number" min="2" max="32" step="1" value="8"></label>
-<label data-for="twist">Twist (°) <input id="twist" type="number" min="-720" max="720" step="15" value="90"></label>
-
-<label data-modes="Taper">Back scale (%) <input id="taper-scale" data-profile="taperScale" type="number" min="20" max="180" step="5" value="60"></label>
-<label data-modes="Taper">Taper curve <input id="taper-curve" data-profile="taperCurve" type="number" min=".35" max="3" step=".05" value="1"></label>
-<label data-modes="Sweep">Sweep distance <input id="sweep-distance" data-profile="sweepDistance" type="number" min="0" max="2" step=".01" value=".24"></label>
-<label data-modes="Sweep">Sweep direction (°) <input id="sweep-angle" data-profile="sweepAngle" type="number" min="-360" max="360" step="5" value="0"></label>
-<label data-modes="Stepped">Steps <input id="step-count" data-profile="stepCount" type="number" min="2" max="9" step="1" value="4"></label>
-<label data-modes="Stepped">Shrink per step (%) <input id="step-shrink" data-profile="stepShrink" type="number" min="2" max="22" step="1" value="12"></label>
-<label data-modes="Layered">Layers <input id="layer-count" data-profile="layerCount" type="number" min="2" max="12" step="1" value="5"></label>
-<label data-modes="Layered">Gap (%) <input id="layer-gap" data-profile="layerGap" type="number" min="5" max="80" step="1" value="45"></label>
-<label data-modes="Fluted">Grooves <input id="flute-count" data-profile="fluteCount" type="number" min="4" max="24" step="1" value="14"></label>
-<label data-modes="Fluted">Groove depth (%) <input id="flute-depth" data-profile="fluteDepth" type="number" min="1" max="28" step="1" value="14"></label>
-<label data-modes="Balloon">Puff (%) <input id="balloon-puff" data-profile="balloonPuff" type="number" min="5" max="80" step="1" value="60"></label></div>
-<div class="toolbar">
-<label class="check"><input id="preview-edges" type="checkbox"> Show preview edges</label>
-<label>Edge color <input id="preview-edge-color" type="color" value="#9ce7e1" disabled></label>
-</div>
-<h3>GLB fallback face colors</h3><div class="colors">
-<label>Front<input id="front" type="color" value="#bcbcbc"></label>
-<label>Back<input id="back" type="color" value="#888888"></label>
-<label>Side<input id="side" type="color" value="#777777"></label></div></section>
 <section class="step-panel" data-panel="3" hidden><h2>Refine</h2>
 <p class="subtle">Refine the procedural texture.</p><details open><summary>Animation</summary>
 <label>Loop duration (seconds) <input id="duration" type="number" min=".1" max="600" step=".1" value="8"></label>
@@ -109,15 +53,18 @@
 <details open><summary>Edit GLSL</summary><textarea id="source-refine" rows="14" spellcheck="false" aria-label="GLSL code"></textarea>
 <pre id="errors-refine" role="status"></pre><button id="ai-repair-refine">Repair with OpenAI</button></details></section>
 <section class="step-panel" data-panel="4" hidden><h2 id="export-heading">Export</h2>
-<p class="subtle" id="export-description"></p>
-<div class="export-list"><button id="export-all">Export Full (ZIP)</button></div>
+
+<div class="export-list"><button id="export-all">Export GLSL</button></div>
 <p id="export-status" role="status"></p>
-<a href="./docs/voxen-alphabet-v1.md" target="_blank" rel="noopener">VXA v1 / Voxen import contract</a></section>
+</section>
 <div class="toolbar nav-bottom"><button id="prev-step">Previous</button><button id="next-step">Next</button></div>
 <p id="ai-status" role="status"></p></section>
 <section class="editor scene-editor" id="scene-editor" hidden>
 <details class="scene-secondary"><summary>Scene settings &amp; files</summary>
 <form id="scene-settings">
+<button type="button" data-file-input="scene-font-file">Import font or font ZIP…</button>
+<input id="scene-font-file" type="file" hidden>
+<div id="scene-fonts" class="subtle"></div>
 
 <div class="scene-fields">
 <label>Title <input id="scene-title" required maxlength="100"></label>
@@ -179,15 +126,43 @@
 <p data-scene-type="model" class="scene-hint">Imported objects have their own geometry. Adjust their scale in step 6.</p>
 </section>
 <section class="scene-step-panel" data-scene-panel="3" hidden>
-<h2>3 · Text &amp; alphabet</h2>
+<h2>3 · Text</h2>
 <label data-scene-type="shape">Text <input name="text" maxlength="120" placeholder="Enter text"></label>
-<p data-scene-type="shape" class="scene-hint">Choose an alphabet to render the text.</p>
+<p data-scene-type="shape" class="scene-hint">Choose a font imported in Scene settings &amp; files.</p>
 <label id="scene-object-asset"><span id="scene-asset-label">Alphabet</span><select name="asset"></select></label>
-<div data-scene-type="shape" class="scene-import-actions">
-<button id="scene-current-alphabet" type="button">Use current alphabet</button>
-<button type="button" data-file-input="scene-alphabet-import">Import alphabet ZIP…</button>
+<div data-scene-type="shape">
+<button type="button" data-file-input="scene-alphabet-import">Import legacy alphabet ZIP…</button>
 <input id="scene-alphabet-import" type="file" hidden>
 </div>
+<fieldset id="scene-geometry" hidden><legend>Text geometry</legend>
+<button id="scene-use-shader" type="button">Apply current shader</button>
+<label>Extrusion <select name="extrusion" data-geometry="extrusion"><option>Flat</option><option>Linear</option><option>Bevel</option><option>Inflated</option><option>Twist</option><option>Outline</option><option>Taper</option><option>Sweep</option><option>Stepped</option><option>Layered</option><option>Fluted</option><option>Balloon</option></select></label>
+<div class="parameters"><label data-for="depth">Depth <input name="depth" data-geometry="depth" type="number" min=".001" max="2" step=".001" value=".10"></label>
+<label data-for="bevel">Bevel <input name="bevel" data-geometry="bevel" type="number" min="0" max=".2" step=".005" value=".04"></label>
+<label data-for="radius">Radius <input name="radius" data-geometry="radius" type="number" min=".002" max=".4" step=".005" value=".06"></label>
+<label data-for="segments">Segments <input name="segments" data-geometry="segments" type="number" min="2" max="32" step="1" value="8"></label>
+<label data-for="twist">Twist (°) <input name="twist" data-geometry="twist" type="number" min="-720" max="720" step="15" value="90"></label>
+
+<label data-modes="Taper">Back scale (%) <input name="taperScale" data-geometry="taperScale" type="number" min="20" max="180" step="5" value="60"></label>
+<label data-modes="Taper">Taper curve <input name="taperCurve" data-geometry="taperCurve" type="number" min=".35" max="3" step=".05" value="1"></label>
+<label data-modes="Sweep">Sweep distance <input name="sweepDistance" data-geometry="sweepDistance" type="number" min="0" max="2" step=".01" value=".24"></label>
+<label data-modes="Sweep">Sweep direction (°) <input name="sweepAngle" data-geometry="sweepAngle" type="number" min="-360" max="360" step="5" value="0"></label>
+<label data-modes="Stepped">Steps <input name="stepCount" data-geometry="stepCount" type="number" min="2" max="9" step="1" value="4"></label>
+<label data-modes="Stepped">Shrink per step (%) <input name="stepShrink" data-geometry="stepShrink" type="number" min="2" max="22" step="1" value="12"></label>
+<label data-modes="Layered">Layers <input name="layerCount" data-geometry="layerCount" type="number" min="2" max="12" step="1" value="5"></label>
+<label data-modes="Layered">Gap (%) <input name="layerGap" data-geometry="layerGap" type="number" min="5" max="80" step="1" value="45"></label>
+<label data-modes="Fluted">Grooves <input name="fluteCount" data-geometry="fluteCount" type="number" min="4" max="24" step="1" value="14"></label>
+<label data-modes="Fluted">Groove depth (%) <input name="fluteDepth" data-geometry="fluteDepth" type="number" min="1" max="28" step="1" value="14"></label>
+<label data-modes="Balloon">Puff (%) <input name="balloonPuff" data-geometry="balloonPuff" type="number" min="5" max="80" step="1" value="60"></label></div>
+<div class="toolbar">
+<label class="check"><input name="previewEdges" data-geometry="previewEdges" type="checkbox"> Show edges</label>
+<label>Edge color <input name="previewEdgeColor" data-geometry="previewEdgeColor" type="color" value="#9ce7e1" disabled></label>
+</div>
+<h3>Face colors</h3><div class="colors">
+<label>Front<input name="front" data-geometry="front" type="color" value="#bcbcbc"></label>
+<label>Back<input name="back" data-geometry="back" type="color" value="#888888"></label>
+<label>Side<input name="side" data-geometry="side" type="color" value="#777777"></label></div>
+</fieldset>
 </section>
 <section class="scene-step-panel" data-scene-panel="4" hidden>
 <h2>4 · Intrinsic animation</h2>
@@ -254,7 +229,7 @@
 </section>
 <section class="preview" id="preview">
 <div class="preview-header" id="material-preview-header">
-<strong id="selected-title" hidden>A · U0041</strong>
+
 <div class="preview-controls">
 <label class="preview-control"><span>UV scale</span><input id="texture-scale" type="range" min=".1" max="8" step=".1" value="1"><output id="texture-scale-value" for="texture-scale">1.0</output></label>
 <label class="preview-control"><span>Speed</span><input id="speed" type="range" min="0" max="3" step=".01" value="0"><output id="speed-value" for="speed">0×</output></label>
@@ -268,8 +243,6 @@
 </div>
 <canvas id="canvas" tabindex="0" aria-label="Interactive 3D preview" aria-describedby="fullscreen-help" aria-keyshortcuts="Enter Escape"></canvas>
 <div class="preview-foot" id="material-preview-foot"><span>Rotate: drag · zoom: wheel / pinch</span><span id="fullscreen-help">Fullscreen: double-click, double-tap or Enter</span></div>
-<h2 class="grid-title">Alphabet <span id="grid-count">62</span></h2>
-<div id="glyph-grid" class="glyph-grid" aria-label="Select a glyph"></div>
 <section id="scene-timeline" hidden aria-label="Timeline">
 <h2>Scene timeline</h2>
 <div class="scene-transport"><button id="scene-play" type="button">Play</button>
@@ -278,4 +251,4 @@
 <div id="scene-tracks" class="scene-tracks"></div>
 </section>
 </section></main>
-<script type="module" src="./src/main.js?v=scene-direct-tabs1"></script></body></html>
+<script type="module" src="./src/main.js?v=scene-fonts1"></script></body></html>

@@ -1,7 +1,7 @@
 import JSZip from 'jszip';
 import {download, readZip} from './package.js?v=import-formats1';
 
-export const ASSET_TYPES = {alphabet:'zip', model:'glb', audio:'audio'};
+export const ASSET_TYPES = {font:'font', alphabet:'zip', model:'glb', audio:'audio'};
 const OBJECT_TYPES = ['shape', 'model'];
 const MAX_ASSET_BYTES = 64 * 1024 * 1024;
 const MAX_PROJECT_BYTES = 192 * 1024 * 1024;
@@ -41,6 +41,43 @@ function vector(value, min, max) {
 function string(value, max) {
   if (typeof value !== 'string' || !value.trim() || value.length > max) throw Error('Invalid scene text or name.');
   return value;
+}
+
+function colorValue(value) {
+  if (typeof value !== 'string' || !/^#[0-9a-f]{6}$/i.test(value)) throw Error('Invalid text color.');
+  return value;
+}
+const geometryLimits = {
+  depth:[.001,2],
+  bevel:[0,.2],
+  radius:[.002,.4],
+  segments:[2,32],
+  twist:[-720,720],
+  taperScale:[20,180],
+  taperCurve:[.35,3],
+  sweepDistance:[0,2],
+  sweepAngle:[-360,360],
+  stepCount:[2,9],
+  stepShrink:[2,22],
+  layerCount:[2,12],
+  layerGap:[5,80],
+  fluteCount:[4,24],
+  fluteDepth:[1,28],
+  balloonPuff:[5,80]
+};
+function validateGeometry(input) {
+  const geometry = {};
+  if (input.extrusion !== undefined) {
+    if (!['Flat','Linear','Bevel','Inflated','Twist','Outline','Taper','Sweep','Stepped','Layered','Fluted','Balloon'].includes(input.extrusion))
+      throw Error('Invalid extrusion mode.');
+    geometry.extrusion = input.extrusion;
+  }
+  for (const [key,limits] of Object.entries(geometryLimits))
+    if (input[key] !== undefined) geometry[key] = number(input[key], ...limits);
+  for (const key of ['front','back','side','previewEdgeColor'])
+    if (input[key] !== undefined) geometry[key] = colorValue(input[key]);
+  if (input.previewEdges !== undefined) geometry.previewEdges = input.previewEdges === true;
+  return geometry;
 }
 
 export function assetPath({id, type}) {
@@ -85,9 +122,18 @@ export function validateScene(scene) {
       object.dimensions = vector(item.dimensions, .001, 1000);
       object.text = text;
       if (typeof object.text !== 'string' || object.text.length > 120) throw Error('Invalid object text.');
+      if (item.geometry) object.geometry = validateGeometry(item.geometry);
+      if (item.shader) {
+        const shader = item.shader;
+        object.shader = {source:string(shader.source, 262144), baseColor:colorValue(shader.baseColor),
+          side:colorValue(shader.side), scale:number(shader.scale,.01,100), speed:number(shader.speed,0,3),
+          duration:number(shader.duration,.1,600), phaseSpread:number(shader.phaseSpread,0,1),
+          phaseMode:shader.phaseMode};
+        if (!['Synchronized','Sequential','Random'].includes(shader.phaseMode)) throw Error('Invalid shader phase.');
+      }
       object.enter = number(enter, 0, 10);
       if (asset !== undefined && asset !== '') {
-        if (assetTypes.get(asset) !== 'alphabet') throw Error('Missing alphabet for ' + name + '.');
+        if (!['font','alphabet'].includes(assetTypes.get(asset))) throw Error('Missing alphabet for ' + name + '.');
         object.asset = asset;
       }
     } else {
@@ -117,10 +163,10 @@ export function validateScene(scene) {
 }
 
 // Assets are implementation details of object and scene properties, not a library.
-export function pruneUnusedAssets(scene, files) {
+export function pruneUnusedAssets(scene, files, keepImportedFonts = false) {
   const referenced = new Set([scene.globalSound?.asset,
     ...scene.objects.flatMap(object => [object.asset, object.sound?.asset])]);
-  const assets = scene.assets.filter(asset => referenced.has(asset.id));
+  const assets = scene.assets.filter(asset => referenced.has(asset.id) || (keepImportedFonts && asset.type === 'font'));
   const nextFiles = new Map(assets.filter(asset => files.has(asset.id)).map(asset => [asset.id, files.get(asset.id)]));
   return {scene:{...scene, assets}, files:nextFiles};
 }

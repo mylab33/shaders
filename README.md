@@ -88,3 +88,14 @@ Choose Texture at the start. Preview on plane, sphere, cube or cylinder. Export 
 Texture → Refine → Alphabet → Extrusion → Export Full. Sessions are stored in browser IndexedDB; each page load starts a new session. The full VXA ZIP contains the font, all glyph GLBs, shared GLSL and material parameters. API credentials are not stored in session records.
 
 External shader import supports single-pass GLSL main() and Shadertoy mainImage() via UV coordinates and virtual 1024×1024 resolution. Mouse inputs are zero. External textures, multipass feedback and unsupported uniforms are rejected.
+
+### Procedural materials in scene GLBs
+
+Scene export embeds GLSL in the optional material extension `VOXEN_procedural_material`.
+Version 1 stores the `material(vec3 position, vec2 uv, float time)` source, linear RGB
+arrays `primary`, `secondary`, `tint`, UV scale, playback speed, duration in
+seconds and per-glyph phase offset in seconds. The clock is zero at speed zero,
+otherwise `(elapsed * speed + offset) % duration`. Ordinary glTF viewers use
+the PBR base color. ShaderLab restores the material on import. In Objects → Text
+→ Embedded shaders, editing a source updates its uses within that object and
+the next GLB export. Source changes are saved with the scene draft.

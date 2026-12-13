@@ -5,7 +5,7 @@
 <title>ShaderLab · Material Studio</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="./style.css?v=scene-glb1">
+<link rel="stylesheet" href="./style.css?v=proc1">
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.181.2/build/three.module.js",
 "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.181.2/examples/jsm/",
@@ -136,6 +136,10 @@
 <button type="button" data-file-input="scene-alphabet-import">Import legacy alphabet ZIP…</button>
 <input id="scene-alphabet-import" type="file" hidden>
 </div>
+<fieldset id="scene-imported-shaders" hidden><legend>Embedded shaders</legend>
+<label>Shader <select id="scene-shader-select"></select></label>
+<label>GLSL <textarea rows="9" spellcheck="false" id="scene-shader-source"></textarea></label>
+</fieldset>
 <fieldset id="scene-geometry" hidden><legend>Text geometry</legend>
 <button id="scene-use-shader" type="button">Apply current shader</button>
 <label>Extrusion <select name="extrusion" data-geometry="extrusion"><option>Flat</option><option>Linear</option><option>Bevel</option><option>Inflated</option><option>Twist</option><option>Outline</option><option>Taper</option><option>Sweep</option><option>Stepped</option><option>Layered</option><option>Fluted</option><option>Balloon</option></select></label>
@@ -230,7 +234,7 @@
 </section>
 <section data-section-panel="export" hidden>
 <button id="scene-export-glb" type="button" class="scene-primary">Export scene GLB</button>
-<p class="scene-hint">Meshes, materials and motion. Procedural shaders use fallback colors. Audio stays in the editable project.</p>
+<p class="scene-hint">Meshes, materials and motion. Procedural GLSL is embedded for ShaderLab and Voxen. Other viewers use the material color. Audio stays in the editable project.</p>
 <button id="scene-export" type="button">Save editable scene ZIP</button>
 </section>
 <p id="scene-status" role="status"></p>
@@ -259,4 +263,4 @@
 <div id="scene-tracks" class="scene-tracks"></div>
 </section>
 </section></main>
-<script type="module" src="./src/main.js?v=scene-glb2"></script></body></html>
+<script type="module" src="./src/main.js?v=proc1"></script></body></html>

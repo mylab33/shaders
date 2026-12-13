@@ -1,3 +1,4 @@
+import {extensionName} from './procedural-material.js';
 import * as THREE from 'three';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
 import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js';
@@ -69,11 +70,15 @@ export async function buildSceneGLB(project, entries) {
   const tracks = [], fallbacks = new Map();
   const fallback = material => {
     if (!material.isShaderMaterial) return material;
-    if (!fallbacks.has(material)) {
+    const descriptor = material.userData.procedural;
+    const key = descriptor ? JSON.stringify(descriptor) : material;
+    if (!fallbacks.has(key)) {
       const color = material.uniforms.uPrimary?.value ?? material.uniforms.uFaceTint?.value;
-      fallbacks.set(material,new THREE.MeshStandardMaterial({color,side:material.side}));
+      const fallback = new THREE.MeshStandardMaterial({color,side:material.side});
+      if (descriptor) fallback.userData.procedural = descriptor;
+      fallbacks.set(key,fallback);
     }
-    return fallbacks.get(material);
+    return fallbacks.get(key);
   };
   try {
     for (const object of project.objects) {
@@ -100,7 +105,20 @@ export async function buildSceneGLB(project, entries) {
     }
     if (scene.children.length === 1) throw Error('Add a model or some text with a font before exporting.');
     const animations = tracks.length ? [new THREE.AnimationClip(project.title,project.duration,tracks)] : [];
-    return await new GLTFExporter().parseAsync(scene,{binary:true,onlyVisible:false,animations});
+    const exporter = new GLTFExporter();
+    exporter.register(writer => ({
+      writeMaterialAsync(material,definition) {
+        const descriptor = material.userData.procedural;
+        if (!descriptor) return;
+        (definition.extensions ??= {})[extensionName] = descriptor;
+        if (definition.extras) {
+          delete definition.extras.procedural;
+          if (!Object.keys(definition.extras).length) delete definition.extras;
+        }
+        writer.extensionsUsed[extensionName] = true;
+      }
+    }));
+    return await exporter.parseAsync(scene,{binary:true,onlyVisible:false,animations});
   } finally {
     for (const material of fallbacks.values()) material.dispose();
   }

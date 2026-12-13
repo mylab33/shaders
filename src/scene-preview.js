@@ -1,4 +1,5 @@
-import {buildSceneGLB} from './scene-glb.js';
+import {describeMaterial,restoreMaterials} from './procedural-material.js';
+import {buildSceneGLB} from './scene-glb.js?v=proc1';
 import {parseFont,buildGeometry,buildPreviewEdges} from './geometry.js?v=edges1';
 import * as THREE from 'three';
 import {sampleMotion, sampleAnimation} from './scene-motion.js?v=scene-loop1';
@@ -175,6 +176,7 @@ export function createScenePreview({canvas, checkShader, makeMaterial, onSelect,
       root.add(glyph);
       const bounds = new THREE.Box3().setFromObject(glyph);
       const material = makeMaterial(alphabet.source, configuration, 0);
+      describeMaterial(material,alphabet.source,playback,indexByChar.get(char),glyphs.length,char);
       glyph.traverse(mesh => {
         if (!mesh.isMesh) return;
         for (const previous of [mesh.material].flat()) previous.dispose();
@@ -226,7 +228,10 @@ export function createScenePreview({canvas, checkShader, makeMaterial, onSelect,
           mesh.add(new THREE.LineSegments(buildPreviewEdges(geometry),
             new THREE.LineBasicMaterial({color:settings.previewEdgeColor ?? '#9ce7e1'})));
         }
-        if (shader) animated.push({index,char,materials});
+        if (shader) {
+          for (const material of materials) describeMaterial(material,shader.source,shader,index,characters.length,char);
+          animated.push({index,char,materials});
+        }
       }
       x += (glyph.advanceWidth ?? font.unitsPerEm) / font.unitsPerEm;
       previous = glyph;
@@ -266,6 +271,7 @@ export function createScenePreview({canvas, checkShader, makeMaterial, onSelect,
       if (object.type === 'model') {
         const result = await modelLoader().parseAsync(await file.arrayBuffer(), '');
         local.add(result.scene);
+        entry.imported = restoreMaterials(result.scene,object.shaderEdits,checkShader,makeMaterial);
       }
       if (object.sound) {
         entry.sound = await createAudio(object.sound, soundFile, true);
@@ -373,6 +379,7 @@ export function createScenePreview({canvas, checkShader, makeMaterial, onSelect,
   }
 
   return {
+    shaderSources:id => entries.get(id)?.imported?.sources ?? [],
     exportGLB:project => buildSceneGLB(project,entries),
     scene, camera, build, getFont, getAlphabet, disposal:entry => dispose(entry.root), stopAudio,
     buildGlobalSound, setGlobalSound, updateGlobalSound,
@@ -434,6 +441,7 @@ export function createScenePreview({canvas, checkShader, makeMaterial, onSelect,
         const visible = local >= 0 && (object.end === null || time <= object.end);
         root.visible = !previewTiming || visible;
         if (shape) shape.visible = !passenger && !playing;
+        entry.imported?.animate(time);
         if (animate) {
           animate(time);
           const entrance = previewTiming && object.enter ? THREE.MathUtils.smoothstep(local, 0, object.enter) : 1;

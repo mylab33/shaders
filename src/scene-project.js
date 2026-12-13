@@ -1,8 +1,9 @@
+import {validEffect} from './scene-effects.js';
 import JSZip from 'jszip';
 import {download, readZip} from './package.js?v=import-formats1';
 
 export const ASSET_TYPES = {font:'font', alphabet:'zip', model:'glb', audio:'audio'};
-const OBJECT_TYPES = ['shape', 'model'];
+const OBJECT_TYPES = ['shape', 'model', 'effect'];
 const MAX_ASSET_BYTES = 64 * 1024 * 1024;
 const MAX_PROJECT_BYTES = 192 * 1024 * 1024;
 const idPattern = /^[a-z0-9-]{1,80}$/;
@@ -21,7 +22,7 @@ export function defaultAnimation() {
   return {type:'static', amplitude:.25, speed:1, direction:'x'};
 }
 export function newObject(type, fields = {}) {
-  const name = {shape:'Object', model:'Model'}[type];
+  const name = {shape:'Object', model:'Model', effect:'Effect'}[type];
   return {id:crypto.randomUUID(), type, name, position:[0, 1, 0], rotation:[0, 0, 0],
     scale:[1, 1, 1], start:0, end:null,
     ...(type === 'shape' ? {shape:fields.shape ?? 'square', dimensions:shapeDimensions(fields.shape ?? 'square'), color:'#719e9a', text:'', enter:0} : {}),
@@ -136,7 +137,7 @@ export function validateScene(scene) {
         if (!['font','alphabet'].includes(assetTypes.get(asset))) throw Error('Missing alphabet for ' + name + '.');
         object.asset = asset;
       }
-    } else {
+    } else if (type === 'model') {
       if (item.shaderEdits) {
         object.shaderEdits = {};
         for (const [index,source] of Object.entries(item.shaderEdits)) {
@@ -162,6 +163,12 @@ export function validateScene(scene) {
     }).sort((a, b) => a.time - b.time);
     if (object.keyframes.some((frame, index, frames) => index && frame.time === frames[index-1].time))
       throw Error('Duplicate motion keyframe time.');
+    if (type==='effect' && !item.effect) throw Error('Missing particle effect.');
+    if (item.effect) {
+      if (!validEffect(item.effect)) throw Error('Invalid particle effect.');
+      object.effect = {...item.effect};
+      object.effectOffset = vector(item.effectOffset ?? [0,0,0],-1000,1000);
+    }
     return object;
   });
   return {...newScene(), title:string(scene.title, 100), duration,

@@ -1,5 +1,6 @@
+import {effectNode,restoreEffects} from './scene-effects.js';
 import {describeMaterial,restoreMaterials} from './procedural-material.js';
-import {buildSceneGLB} from './scene-glb.js?v=proc1';
+import {buildSceneGLB} from './scene-glb.js?v=effects1';
 import {parseFont,buildGeometry,buildPreviewEdges} from './geometry.js?v=edges1';
 import * as THREE from 'three';
 import {sampleMotion, sampleAnimation} from './scene-motion.js?v=scene-loop1';
@@ -271,7 +272,19 @@ export function createScenePreview({canvas, checkShader, makeMaterial, onSelect,
       if (object.type === 'model') {
         const result = await modelLoader().parseAsync(await file.arrayBuffer(), '');
         local.add(result.scene);
+        entry.particles=restoreEffects(result.scene);
+        if (entry.particles.length && result.animations.length) {
+          entry.particleClip=result.animations[0];
+          entry.mixer=new THREE.AnimationMixer(result.scene);
+          entry.mixer.clipAction(result.animations[0]).play();
+        }
         entry.imported = restoreMaterials(result.scene,object.shaderEdits,checkShader,makeMaterial);
+      }
+      if (object.effect) {
+        entry.effectNode=effectNode(object.effect);
+        entry.effectNode.position.fromArray(object.effectOffset ?? [0,0,0]);
+        local.add(entry.effectNode);
+        (entry.particles ??= []).push({mesh:entry.effectNode.children[0],effect:object.effect});
       }
       if (object.sound) {
         entry.sound = await createAudio(object.sound, soundFile, true);
@@ -441,6 +454,8 @@ export function createScenePreview({canvas, checkShader, makeMaterial, onSelect,
         const visible = local >= 0 && (object.end === null || time <= object.end);
         root.visible = !previewTiming || visible;
         if (shape) shape.visible = !passenger && !playing;
+        entry.mixer?.setTime(Math.max(0,local));
+        for (const {mesh,effect} of entry.particles ?? []) mesh.material.uniforms.clock.value=Math.max(0,time)*effect.speed;
         entry.imported?.animate(time);
         if (animate) {
           animate(time);

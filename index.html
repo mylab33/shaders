@@ -5,7 +5,7 @@
 <title>ShaderLab · Material Studio</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="./style.css?v=proc1">
+<link rel="stylesheet" href="./style.css?v=effects1">
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.181.2/build/three.module.js",
 "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.181.2/examples/jsm/",
@@ -100,6 +100,11 @@
 <section data-section-panel="objects" hidden>
 <label>Object source <select id="scene-source"></select></label>
 <button id="scene-add-object" type="button" class="scene-primary">+ Add object</button>
+<div class="toolbar">
+<label>Effect <select id="scene-effect-type"><option value="snow">Snow</option><option value="smoke">Smoke</option></select></label>
+<label>Attach to <select id="scene-effect-target"></select></label>
+<button type="button" id="scene-add-effect">Add effect</button>
+</div>
 <div class="scene-object-picker">
 <label>Selected object <select id="scene-objects"></select></label>
 </div>
@@ -120,6 +125,14 @@
 </section>
 <section class="scene-step-panel" data-scene-panel="2" hidden>
 <h2>2 · Shape &amp; size</h2>
+<fieldset id="scene-effect-properties" hidden><legend id="scene-effect-name">Effect</legend>
+<div class="scene-fields">
+<label>Color <input name="effectColor" type="color"></label>
+<label>Size (m) <input name="effectSize" type="number" min=".005" max="2" step="any"></label>
+<label>Density (particles) <input name="effectDensity" type="number" min="1" max="512" step="1"></label>
+<label>Speed <input name="effectSpeed" type="number" min="0" max="5" step="any"></label>
+</div><div id="scene-effect-offset"></div>
+<button id="scene-remove-effect" type="button">Remove effect</button></fieldset>
 <div data-scene-type="shape" class="scene-shape-fields">
 <label>Shape <select name="shape"><option value="square">Square</option><option value="rectangle">Rectangle</option><option value="cylinder">Cylinder</option></select></label>
 <div id="scene-dimensions"></div>
@@ -182,7 +195,7 @@
 </section>
 <section class="scene-step-panel" data-scene-panel="5" hidden>
 <h2>5 · Sound</h2>
-<fieldset class="scene-section" id="scene-attached-audio" data-scene-types="shape model">
+<fieldset class="scene-section" id="scene-attached-audio" data-scene-types="shape model effect">
 <legend>Local spatial sound</legend>
 <p id="scene-sound-name" class="scene-hint">No sound attached</p>
 <button id="scene-sound-attach" type="button" data-file-input="scene-sound-import">Attach sound…</button>
@@ -263,4 +276,4 @@
 <div id="scene-tracks" class="scene-tracks"></div>
 </section>
 </section></main>
-<script type="module" src="./src/main.js?v=proc1"></script></body></html>
+<script type="module" src="./src/main.js?v=effects1"></script></body></html>

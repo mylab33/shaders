@@ -275,11 +275,6 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, currentShade
       return row;
     }));
     const object = project.objects.find(item => item.id === selected);
-    const sources = project.assets.filter(asset => ['font','model','alphabet'].includes(asset.type));
-    const source = $('scene-source'), previous = source.value;
-    source.replaceChildren(new Option('Empty text object',''), new Option('Snow emitter','effect:snow'),
-      new Option('Smoke emitter','effect:smoke'), ...sources.map(asset => new Option(asset.name,asset.id)));
-    if ([...source.options].some(option => option.value === previous)) source.value = previous;
     $('scene-file-list').replaceChildren(...project.assets.filter(asset => asset.type !== 'audio').map(asset => {
       const row = document.createElement('li');
       row.textContent = asset.name + ' · ' + (asset.type === 'model' ? 'GLB' : asset.type);
@@ -604,8 +599,27 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, currentShade
     await exportScene(project, files);
     report('Scene exported.');
   });
-  $('scene-add-object').onclick = () => run(async () => {
-    const source = $('scene-source').value;
+  const sourceDialog = $('scene-source-dialog');
+  $('scene-add-object').onclick = () => {
+    if (busy || sourceDialog.open) return;
+    const sources = [
+      ['', 'Empty text object'], ['effect:snow', 'Snow emitter'], ['effect:smoke', 'Smoke emitter'],
+      ...project.assets.filter(asset => ['font','model','alphabet'].includes(asset.type))
+        .map(asset => [asset.id, asset.name])
+    ];
+    $('scene-source-list').replaceChildren(...sources.map(([source, label]) => {
+      const choice = document.createElement('button');
+      choice.type = 'button';
+      choice.textContent = label;
+      choice.onclick = () => {
+        sourceDialog.close();
+        void run(() => addFromSource(source));
+      };
+      return choice;
+    }));
+    sourceDialog.showModal();
+  };
+  async function addFromSource(source) {
     if (source === 'effect:snow' || source === 'effect:smoke') {
       const effect = defaultEffect(source.slice(7));
       await addObjects([newObject('effect', {name:effect.type === 'snow' ? 'Snow' : 'Smoke', effect})]);
@@ -616,7 +630,7 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, currentShade
     const type = asset?.type === 'model' ? 'model' : 'shape';
     await addObjects([newObject(type,asset ? {asset:asset.id,name:asset.name.slice(0,100)} : {})]);
     if (asset && type === 'shape') setStep(3);
-  });
+  }
   $('scene-export-glb').onclick = () => run(async () => {
     report('Exporting GLB…');
     const bytes = await preview.exportGLB(project);

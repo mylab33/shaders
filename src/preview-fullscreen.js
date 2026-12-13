@@ -75,3 +75,44 @@ export function canvasPointer(canvas, event) {
   const y = rotated ? rect.right - event.clientX : event.clientY - rect.top;
   return {x,y};
 }
+
+// Wait for a possible second tap so entering or leaving fullscreen never
+// briefly toggles playback. Measure travel from pointerdown, including drags
+// which return to their starting position.
+export function bindPreviewTaps(canvas, {onTap, onDoubleTap, canTap}) {
+  const interval = 350;
+  let contact, last, timer;
+  const distance = (a, b) => Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+  function cancel() {
+    clearTimeout(timer);
+    contact = last = undefined;
+  }
+  canvas.addEventListener('pointerdown', event => {
+    if (!event.isPrimary || event.button !== 0) { cancel(); return; }
+    contact = event;
+  });
+  canvas.addEventListener('pointermove', event => {
+    if (contact?.pointerId === event.pointerId && distance(contact, event) > 8) cancel();
+  });
+  canvas.addEventListener('pointercancel', cancel);
+  canvas.addEventListener('pointerup', event => {
+    const down = contact;
+    contact = undefined;
+    if (down?.pointerId !== event.pointerId || distance(down, event) > 8 ||
+        event.timeStamp - down.timeStamp > interval) return;
+    if (last && event.pointerType === last.pointerType &&
+        event.timeStamp - last.timeStamp <= interval && distance(last, event) <= 24) {
+      cancel();
+      onDoubleTap();
+      return;
+    }
+    clearTimeout(timer);
+    last = event;
+    const passenger = canTap();
+    timer = setTimeout(() => {
+      last = undefined;
+      if (passenger && canTap()) onTap();
+    }, interval);
+  });
+  return cancel;
+}

@@ -1,7 +1,7 @@
 import {defaultEffect} from './scene-effects.js';
 import {DEFAULT_SETTINGS} from './format.js?v=edges1';
 import {download, readFontFile} from './package.js?v=import-formats1';
-import {createScenePreview} from './scene-preview.js?v=effects1';
+import {createScenePreview} from './scene-preview.js?v=tap1';
 import {checkAssets, exportScene, newObject, newScene, validateScene, shapeDimensions, pruneUnusedAssets} from './scene-project.js?v=effects1';
 
 import {sampleMotion, advanceSceneLoop} from './scene-motion.js?v=scene-loop1';
@@ -386,10 +386,10 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, currentShade
     timeline.style.setProperty('--playhead', time / project.duration * 100 + '%');
   }
 
-  function pause() {
+  function pause(preserveOneShots = false) {
     playing = false;
     preview.setEditable(time === 0);
-    preview.stopAudio();
+    preview.stopAudio(preserveOneShots);
     syncTime();
   }
 
@@ -757,10 +757,12 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, currentShade
 
   $('scene-transform').onchange = event => preview.setMode(event.target.value);
   passenger.onchange = () => viewMode.setManual(passenger.checked);
-  $('scene-play').onclick = () => {
-    if (playing) { pause(); preview.setActive(active); return; }
+  function togglePlayback() {
+    if (!active || busy) return;
+    if (playing) { pause(true); preview.setActive(active); return; }
     startPlayback();
-  };
+  }
+  $('scene-play').onclick = togglePlayback;
   $('scene-time').oninput = event => {
     preview.stopAudio();
     time = event.target.valueAsNumber;
@@ -806,6 +808,8 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, currentShade
     scene:preview.scene, camera:preview.camera,
     setFullscreen(value) { viewMode.setFullscreen(value); },
     preparePlayback,
+    isPassenger:viewMode.isPassenger,
+    togglePassengerPlayback() { if (viewMode.isPassenger()) togglePlayback(); },
     setActive(value) {
       active = value;
       preview.setActive(value && !busy);

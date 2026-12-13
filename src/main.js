@@ -1,4 +1,4 @@
-import {createFullscreenController} from './preview-fullscreen.js?v=scene-autoplay1';
+import {createFullscreenController, bindPreviewTaps} from './preview-fullscreen.js?v=tap1';
 import {temporalSettings,restoreTemporalSettings,advanceTime,temporalSample,temporalContract} from './temporal.js?v=speed1';
 import {convertShader} from './import-shader.js';
 
@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {DEFAULT_SETTINGS,NEUTRAL_MATERIAL} from './format.js?v=edges1';
 import {download,readMaterialFile} from './package.js?v=import-formats1';
-import {initSceneEditor} from './scene-editor.js?v=object-effect1';
+import {initSceneEditor} from './scene-editor.js?v=tap1';
 import {initAI} from './ai.js?v=scenes2';
 
 const $=id=>document.getElementById(id);
@@ -155,43 +155,18 @@ let sceneEditor, editingScene=false;
 const fullscreen = createFullscreenController({
  canvas, container:$('preview'), document, orientation:screen.orientation,
  mobile:navigator.userAgentData?.mobile === true || window.matchMedia('(pointer: coarse)').matches,
- onChange:value=>sceneEditor?.setFullscreen(value && editingScene)
+ onChange:value=>{cancelPreviewTap();sceneEditor?.setFullscreen(value && editingScene);}
 });
 function togglePreviewFullscreen() {
  if(editingScene && !fullscreen.isActive())sceneEditor?.preparePlayback();
  return fullscreen.toggle();
 }
-const MAX_TAP_DISTANCE=24,MAX_TAP_INTERVAL=350;
-let contact,previousTap,lastTouchEnd=-Infinity;
-const tapDistance=(first,second)=>Math.hypot(first.clientX-second.clientX,first.clientY-second.clientY);
-function resetTap(){contact=previousTap=undefined;}
-canvas.addEventListener('pointerdown',event=>{
- if(event.pointerType!=='touch')return;
- if(!event.isPrimary){resetTap();return;}
- contact=event;
+const cancelPreviewTap = bindPreviewTaps(canvas, {
+ onTap:()=>sceneEditor?.togglePassengerPlayback(),
+ onDoubleTap:togglePreviewFullscreen,
+ canTap:()=>editingScene && sceneEditor?.isPassenger()
 });
-canvas.addEventListener('pointermove',event=>{
- if(contact?.pointerId===event.pointerId&&tapDistance(contact,event)>MAX_TAP_DISTANCE)resetTap();
-});
-canvas.addEventListener('pointercancel',event=>{
- if(event.pointerType==='touch')resetTap();
-});
-canvas.addEventListener('pointerup',event=>{
- if(event.pointerType!=='touch')return;
- lastTouchEnd=event.timeStamp;
- const start=contact;
- contact=undefined;
- if(start?.pointerId!==event.pointerId||event.timeStamp-start.timeStamp>MAX_TAP_INTERVAL||
-    tapDistance(start,event)>MAX_TAP_DISTANCE){previousTap=undefined;return;}
- if(previousTap&&event.timeStamp-previousTap.timeStamp<=MAX_TAP_INTERVAL&&
-    tapDistance(previousTap,event)<=MAX_TAP_DISTANCE){
-  previousTap=undefined;
-  togglePreviewFullscreen();
- }else previousTap=event;
-});
-canvas.addEventListener('dblclick',event=>{
- if(event.timeStamp-lastTouchEnd>MAX_TAP_INTERVAL)togglePreviewFullscreen();
-});
+$('scene-passenger').addEventListener('change',cancelPreviewTap);
 canvas.addEventListener('keydown',event=>{
  if(event.key==='Enter'&&!event.repeat){event.preventDefault();togglePreviewFullscreen();}
 });
@@ -360,6 +335,7 @@ sceneEditor=initSceneEditor({
 });
 
 function setWorkspace(value){
+ cancelPreviewTap();
  editingScene=value;
  orbit.enabled=!editingScene;
  sceneEditor.setActive(editingScene);

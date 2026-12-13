@@ -11,7 +11,7 @@ import {sampleMotion, advanceSceneLoop} from './scene-motion.js?v=scene-loop1';
 const $ = id => document.getElementById(id);
 const degrees = ['X', 'Y', 'Z'];
 const EFFECT_STEP = 6;
-const MOTION_STEP = 7;
+const MOTION_STEP = 2;
 
 // Slider levels 1–10 map to the existing audio gain range (5 is unity).
 export const volumeLevel = gain => Math.max(1, Math.min(10, Math.round(gain * 5)));
@@ -144,7 +144,7 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, ai, restore,
   const syncGlobalVolume = wireVolume($('scene-global-sound-volume'), $('scene-global-volume-value'));
 
   function setStep(step) {
-    editingStep = Math.max(1, Math.min(MOTION_STEP, step));
+    editingStep = Math.max(1, Math.min(inspector.querySelectorAll('[data-scene-step]').length, step));
     for (const button of inspector.querySelectorAll('[data-scene-step]')) {
       const active = Number(button.dataset.sceneStep) === editingStep;
       if (active) button.setAttribute('aria-current', 'step');

@@ -108,12 +108,11 @@
 <section id="scene-object" hidden>
 <nav id="scene-steps" aria-label="Object editing steps">
 <button type="button" data-scene-step="1"><span>1</span>Object</button>
-<button type="button" data-scene-step="2"><span>2</span>Shape</button>
+<button type="button" data-scene-step="2"><span>2</span>Motion</button>
 <button type="button" data-scene-step="3"><span>3</span>Text</button>
 <button type="button" data-scene-step="4"><span>4</span>Animation</button>
 <button type="button" data-scene-step="5"><span>5</span>Sound</button>
 <button type="button" data-scene-step="6"><span>6</span>Effect</button>
-<button type="button" data-scene-step="7"><span>7</span>Motion</button>
 </nav>
 <form class="scene-object-form" id="scene-object-form" novalidate>
 <section class="scene-step-panel" data-scene-panel="1">
@@ -121,7 +120,7 @@
 <label>Name <input name="name" required maxlength="100" placeholder="e.g. Bus, Horn, Building"></label>
 </section>
 <section class="scene-step-panel" data-scene-panel="2" hidden>
-<h2>2 · Shape &amp; size</h2>
+<h2>2 · Motion</h2>
 <fieldset class="scene-vector"><legend>Rotation (°)</legend>
 <label>X <input name="rotation0" type="text" value="0" required></label>
 <label>Y <input name="rotation1" type="text" value="0" required></label>
@@ -132,7 +131,11 @@
 <div id="scene-dimensions"></div>
 <label>Color <input name="color" type="color"></label>
 </div>
-<p data-scene-type="model" class="scene-hint">Imported objects have their own geometry. Adjust their scale in Motion.</p>
+<div class="scene-fields">
+<label>Start (s) <input name="start" type="number" min="0" step="any" required></label>
+<label>End (s) <input name="end" type="number" min="0" step="any" placeholder="Until end"></label>
+</div>
+<details><summary>Initial position &amp; scale</summary><div id="scene-object-transform"></div></details>
 </section>
 <section class="scene-step-panel" data-scene-panel="3" hidden>
 <h2>3 · Text</h2>
@@ -210,16 +213,8 @@
 </div><div id="scene-effect-offset"></div>
 </fieldset>
 </section>
-<section class="scene-step-panel" data-scene-panel="7" hidden>
-<h2>7 · Timeline movement</h2>
-<div class="scene-fields">
-<label>Start (s) <input name="start" type="number" min="0" step="any" required></label>
-<label>End (s) <input name="end" type="number" min="0" step="any" placeholder="Until end"></label>
-</div>
-<details><summary>Initial position &amp; scale</summary><div id="scene-object-transform"></div></details>
-</section>
 </form>
-<div id="scene-motion-panel" data-scene-panel="7" hidden>
+<div id="scene-motion-panel" data-scene-panel="2" hidden>
 <fieldset class="scene-section" id="scene-motion"><legend>Motion keyframes</legend>
 <p class="scene-hint">Choose a time and edit position, rotation or interpolation to create or update a keyframe automatically.</p>
 <div class="scene-fields">
@@ -278,4 +273,4 @@
 <div id="scene-tracks" class="scene-tracks"></div>
 </section>
 </section></main>
-<script type="module" src="./src/main.js?v=shape-axes2"></script></body></html>
+<script type="module" src="./src/main.js?v=unified-motion1"></script></body></html>

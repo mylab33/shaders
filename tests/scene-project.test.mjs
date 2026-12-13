@@ -100,3 +100,8 @@ test('global sound is persisted as a scene property; unused assets are omitted f
   assert.throws(()=>validateScene({...scene,globalSound:{asset:'alphabet',volume:1,loop:true}}),/Invalid global audio/);
   assert.throws(()=>validateScene({...scene,objects:[newObject('audio',{name:'Independent sound',asset:'horn'})]}),/Invalid or duplicate object ID/);
 });
+
+test('existing scenes use the fixed passenger position when reopened', () => {
+  const legacy = {...newScene(), viewer:[8, 2, -5]};
+  assert.deepEqual(validateScene(legacy).viewer, [0, 1.65, 3]);
+});

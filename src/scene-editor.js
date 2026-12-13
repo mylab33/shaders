@@ -1,5 +1,7 @@
-import {createScenePreview} from './scene-preview.js?v=scene-spatial-audio1';
-import {checkAssets, exportScene, newObject, newScene, openScene, validateScene, shapeDimensions, pruneUnusedAssets} from './scene-project.js?v=scene-autosave1';
+import {DEFAULT_SETTINGS} from './format.js?v=edges1';
+import {readFontFile} from './package.js?v=import-formats1';
+import {createScenePreview} from './scene-preview.js?v=scene-fonts1';
+import {checkAssets, exportScene, newObject, newScene, openScene, validateScene, shapeDimensions, pruneUnusedAssets} from './scene-project.js?v=scene-fonts1';
 
 import {sampleMotion, advanceSceneLoop} from './scene-motion.js?v=scene-loop1';
 
@@ -60,7 +62,7 @@ export function keyframePatch(object, key) {
     ...(key.time === 0 ? {position:key.position, rotation:key.rotation} : {})};
 }
 
-export function initSceneEditor({canvas, checkShader, makeMaterial, alphabetArchive, ai, restore, save}) {
+export function initSceneEditor({canvas, checkShader, makeMaterial, currentShader, ai, restore, save}) {
   let project = newScene(), files = new Map(), selected, time = 0, playing = false;
   let active = false, busy = false, restored = false, suggestion, saveQueue = Promise.resolve();
   let editingStep = 1;
@@ -95,7 +97,7 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, alphabetArch
   }
 
   function commit(next, nextFiles = files, keyTime = time) {
-    const used = pruneUnusedAssets(next, nextFiles);
+    const used = pruneUnusedAssets(next, nextFiles, true);
     project = used.scene;
     files = used.files;
     suggestion = undefined;
@@ -256,6 +258,7 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, alphabetArch
       return row;
     }));
     const object = project.objects.find(item => item.id === selected);
+    $('scene-fonts').textContent = project.assets.filter(asset => asset.type === 'font').map(asset => asset.name).join(', ');
     inspector.hidden = !object;
     if (object) {
       for (const name of ['name', 'text', 'color', 'start', 'end', 'enter', 'shape']) {
@@ -268,15 +271,30 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, alphabetArch
         for (const field of group.querySelectorAll('input,select,button')) field.disabled = group.hidden;
       }
       const assetSelector = objectInput('asset');
-      $('scene-asset-label').textContent = object.type === 'shape' ? 'Alphabet' : 'Asset';
+      $('scene-asset-label').textContent = object.type === 'shape' ? 'Font' : 'Asset';
       const type = object.type === 'shape' ? 'alphabet' : object.type;
-      assetSelector.replaceChildren(...project.assets.filter(asset => asset.type === type)
+      assetSelector.replaceChildren(...project.assets.filter(asset => asset.type === type || (type === 'alphabet' && asset.type === 'font'))
         .map(asset => new Option(asset.name, asset.id)));
       if (object.type === 'shape') {
-        assetSelector.prepend(new Option('No alphabet', ''));
+        assetSelector.prepend(new Option('Choose a font', ''));
         object.dimensions.forEach((v,i) => objectInput('dimensions'+i).value = v);
       }
       assetSelector.value = object.asset ?? '';
+      const hasFont = project.assets.some(asset => asset.id === object.asset && asset.type === 'font');
+      $('scene-geometry').hidden = !hasFont;
+      if (hasFont) {
+        const geometry = {...DEFAULT_SETTINGS,previewEdges:false,previewEdgeColor:'#9ce7e1',...object.geometry};
+        for (const input of form.querySelectorAll('[data-geometry]')) {
+          if (input.type === 'checkbox') input.checked = geometry[input.name];
+          else input.value = geometry[input.name];
+          const label = input.closest('label');
+          const modes = {bevel:['Bevel'],radius:['Outline','Inflated'],twist:['Twist']};
+          label.hidden = label.dataset.modes ? label.dataset.modes !== geometry.extrusion :
+            modes[input.name] ? !modes[input.name].includes(geometry.extrusion) :
+            ['depth','segments'].includes(input.name) && geometry.extrusion === 'Flat';
+        }
+        objectInput('previewEdgeColor').disabled = !geometry.previewEdges;
+      }
       $('scene-object-asset').hidden = object.type !== 'shape' && !object.asset;
       objectInput('animation').value = object.animation.type;
       objectInput('amplitude').value = object.animation.amplitude;
@@ -383,7 +401,7 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, alphabetArch
   async function buildEntries(next, nextFiles) {
     const entries = [];
     try {
-      for (const object of next.objects) entries.push(await preview.build(object, nextFiles.get(object.asset), nextFiles.get(object.sound?.asset)));
+      for (const object of next.objects) entries.push(await preview.build(object, nextFiles.get(object.asset), nextFiles.get(object.sound?.asset), next.assets.find(a => a.id === object.asset)?.type));
       return entries;
     } catch (error) {
       entries.forEach(preview.disposal);
@@ -392,7 +410,7 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, alphabetArch
   }
 
   async function replace(next, nextFiles, persist = true) {
-    const used = pruneUnusedAssets(validateScene(next), nextFiles);
+    const used = pruneUnusedAssets(validateScene(next), nextFiles, true);
     next = used.scene;
     nextFiles = used.files;
     checkAssets(next, nextFiles);
@@ -432,13 +450,13 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, alphabetArch
     const prior = project.objects.find(item => item.id === id);
     if (!prior) return;
     const changed = {...project, assets, objects:project.objects.map(item => item.id === id ? {...item, ...patch} : item)};
-    const cleaned = pruneUnusedAssets(changed, nextFiles);
+    const cleaned = pruneUnusedAssets(changed, nextFiles, true);
     const next = validateScene(cleaned.scene);
     checkAssets(next, cleaned.files);
     const updated = next.objects.find(item => item.id === id);
-    if (prior.asset !== updated.asset || prior.text !== updated.text || prior.shape !== updated.shape ||
+    if (patch.geometry || patch.shader || prior.asset !== updated.asset || prior.text !== updated.text || prior.shape !== updated.shape ||
         String(prior.dimensions) !== String(updated.dimensions) || prior.sound?.asset !== updated.sound?.asset) {
-      preview.insert(await preview.build(updated, cleaned.files.get(updated.asset), cleaned.files.get(updated.sound?.asset)));
+      preview.insert(await preview.build(updated, cleaned.files.get(updated.asset), cleaned.files.get(updated.sound?.asset), next.assets.find(a => a.id === updated.asset)?.type));
     } else {
       preview.update(updated);
     }
@@ -484,6 +502,14 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, alphabetArch
     report('Scene opened.');
   });
   bindUpload('scene-alphabet-import', file => importAsset('alphabet', file));
+  bindUpload('scene-font-file', async file => {
+    const {bytes,name} = await readFontFile(file);
+    const blob = new Blob([bytes]);
+    await preview.getFont(blob);
+    const asset = {id:crypto.randomUUID(), type:'font', name:name.slice(0,180)};
+    await applySceneSettings({}, new Map(files).set(asset.id,blob), [...project.assets,asset]);
+    report(asset.name + ' imported.');
+  });
   bindUpload('scene-sound-import', attachSound);
   $('scene-sound-remove').onclick = () => run(async () => {
     const object = currentObject();
@@ -501,10 +527,7 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, alphabetArch
     await applySceneSettings({...readSceneSettings(),globalSound:undefined});
     report('Global sound removed.');
   });
-  $('scene-current-alphabet').onclick = () => run(async () => {
-    const {name, file} = await alphabetArchive((done, total) => report('Preparing alphabet ' + done + '/' + total + '…'));
-    await importAsset('alphabet', file, name);
-  });
+  $('scene-use-shader').onclick = () => run(() => changeObject(selected, {shader:currentShader()}));
   $('scene-new').onclick = () => {
     if (project.objects.length || project.assets.length || project.title !== 'Untitled scene') {
       if (!confirm('Replace the current draft with a new scene? Export it first to keep a copy.')) return;
@@ -520,7 +543,7 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, alphabetArch
   $('scene-delete').onclick = () => run(async () => {
     const id = selected;
     const objects = project.objects.filter(object => object.id !== id);
-    const cleaned = pruneUnusedAssets({...project, objects}, files);
+    const cleaned = pruneUnusedAssets({...project, objects}, files, true);
     preview.remove(id);
     selected = undefined;
     preview.select(undefined);
@@ -530,6 +553,11 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, alphabetArch
   const readVector = name => degrees.map((_, i) => readNumber(objectInput(name + i)));
 
   function readChangedProperty(object, name) {
+    const field = objectInput(name);
+    if (field?.dataset.geometry) {
+      const value = field.type === 'number' ? field.valueAsNumber : field.type === 'checkbox' ? field.checked : field.value;
+      return {geometry:{...object.geometry,[name]:value}};
+    }
     if (['name','shape','color','text','asset'].includes(name)) {
       const value = objectInput(name).value;
       if (name === 'shape') return {shape:value, dimensions:readVector('dimensions')};
@@ -566,7 +594,7 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, alphabetArch
       await changeObject(object.id, patch, files, project.assets, Number.isFinite(keyTime) ? keyTime : time);
       report('Object saved.');
     };
-    if (['shape','text','asset','dimensions'].some(name => Object.hasOwn(patch,name))) void run(apply, true);
+    if (['shape','text','asset','dimensions','geometry'].some(name => Object.hasOwn(patch,name))) void run(apply, true);
     else void apply().catch(reportError);
   }
   form.onchange = event => saveObjectProperty(event.target);
@@ -624,7 +652,7 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, alphabetArch
   }
 
   async function applySceneSettings(patch, nextFiles=files, assets=project.assets) {
-    const cleaned = pruneUnusedAssets({...project,...patch,assets}, nextFiles);
+    const cleaned = pruneUnusedAssets({...project,...patch,assets}, nextFiles, true);
     const next = validateScene(cleaned.scene);
     checkAssets(next, cleaned.files);
     if (project.globalSound?.asset !== next.globalSound?.asset) {

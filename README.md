@@ -24,7 +24,7 @@ See the VXA v1 specification in docs/voxen-alphabet-v1.md.
 ## Scene editor
 
 Open **Scenes** and use the current alphabet or import a VXA ZIP. Add an object
-and choose its shape (1 m cube, 2 × 1 × 1 m rectangle, or cylinder Ø 1 m × 2 m).
+and choose its shape (1 m cube or cylinder Ø 1 m × 2 m).
 Set dimensions in meters and fit shader alphabet text across the full width and
 height of the object. Shapes are wireframe guides in the editor and invisible
 in passenger view and during playback; only the text is rendered.

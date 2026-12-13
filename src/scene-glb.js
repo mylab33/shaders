@@ -3,7 +3,7 @@ import {extensionName} from './procedural-material.js';
 import * as THREE from 'three';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
 import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js';
-import {sampleAnimation, sampleMotion} from './scene-motion.js?v=scene-loop1';
+import {sampleAnimation, sampleMotion} from './scene-motion.js?v=motion-scale1';
 
 function rotation(values, degrees = false) {
   const angles = degrees ? values.map(THREE.MathUtils.degToRad) : values;
@@ -41,8 +41,8 @@ function addTracks(root, local, text, object, duration, tracks) {
     const Type = property === 'quaternion' ? THREE.QuaternionKeyframeTrack : THREE.VectorKeyframeTrack;
     tracks.push(new Type(node.uuid+'.'+property,times,values.flat()));
   };
+  const poses = motion ? times.map(time => sampleMotion(object,time)) : [];
   if (motion) {
-    const poses = times.map(time => sampleMotion(object,time));
     add(root,'position',poses.map(pose => pose.position));
     add(root,'quaternion',poses.map(pose => rotation(pose.rotation,true)));
   }
@@ -52,8 +52,8 @@ function addTracks(root, local, text, object, duration, tracks) {
     add(local,'quaternion',poses.map(pose => rotation(pose.rotation)));
     add(local,'scale',poses.map(pose => pose.scale));
   }
-  if (cue) add(root,'scale',times.map(time =>
-    time < object.start || (object.end !== null && time > object.end) ? [0,0,0] : object.scale));
+  if (cue || object.keyframes.some(key => key.scale)) add(root,'scale',times.map((time,i) =>
+    time < object.start || (object.end !== null && time > object.end) ? [0,0,0] : poses[i]?.scale ?? object.scale));
   if (text && object.enter) {
     const fit = text.scale.toArray();
     add(text,'scale',times.map(time => fit.map(axis =>

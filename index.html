@@ -118,24 +118,26 @@
 <section class="scene-step-panel" data-scene-panel="1">
 <h2>1 · Object</h2>
 <label>Name <input name="name" required maxlength="100" placeholder="e.g. Bus, Horn, Building"></label>
+<div class="scene-fields">
+<label>Start (s) <input name="start" type="number" min="0" step="any" required></label>
+<label>End (s) <input name="end" type="number" min="0" step="any" placeholder="Until end"></label>
+</div>
+<div id="scene-base-scale"></div>
+<label data-scene-type="shape">Color <input name="color" type="color"></label>
 </section>
 <section class="scene-step-panel" data-scene-panel="2" hidden>
 <h2>2 · Motion</h2>
+
+<div data-scene-type="shape" class="scene-shape-fields">
+<label>Shape <select name="shape"><option value="square">Square</option><option value="cylinder">Cylinder</option></select></label>
+<div id="scene-dimensions"></div>
+</div>
+<div id="scene-base-position"></div>
 <fieldset class="scene-vector"><legend>Rotation (°)</legend>
 <label>X <input name="rotation0" type="text" value="0" required></label>
 <label>Y <input name="rotation1" type="text" value="0" required></label>
 <label>Z <input name="rotation2" type="text" value="0" required></label>
 </fieldset>
-<div data-scene-type="shape" class="scene-shape-fields">
-<label>Shape <select name="shape"><option value="square">Square</option><option value="rectangle">Rectangle</option><option value="cylinder">Cylinder</option></select></label>
-<div id="scene-dimensions"></div>
-<label>Color <input name="color" type="color"></label>
-</div>
-<div class="scene-fields">
-<label>Start (s) <input name="start" type="number" min="0" step="any" required></label>
-<label>End (s) <input name="end" type="number" min="0" step="any" placeholder="Until end"></label>
-</div>
-<details><summary>Initial position &amp; scale</summary><div id="scene-object-transform"></div></details>
 </section>
 <section class="scene-step-panel" data-scene-panel="3" hidden>
 <h2>3 · Text</h2>
@@ -216,12 +218,11 @@
 </form>
 <div id="scene-motion-panel" data-scene-panel="2" hidden>
 <fieldset class="scene-section" id="scene-motion"><legend>Motion keyframes</legend>
-<p class="scene-hint">Choose a time and edit position, rotation or interpolation to create or update a keyframe automatically.</p>
+<p class="scene-hint">Changes at the selected time save automatically.</p>
 <div class="scene-fields">
 <label>Time (s) <input id="scene-key-time" type="number" min="0" step="any" value="0"></label>
 <label>Interpolation <select id="scene-key-easing"><option value="linear">Linear</option><option value="ease">Ease in/out</option><option value="hold">Hold</option></select></label>
 </div>
-<button id="scene-key-playhead" type="button">Use playhead time</button>
 <div id="scene-key-transform"></div>
 <div class="toolbar"><button id="scene-key-add" type="button">Add keyframe</button><button id="scene-key-remove" type="button">Remove</button></div>
 <div id="scene-key-list" class="scene-objects"></div>
@@ -273,4 +274,4 @@
 <div id="scene-tracks" class="scene-tracks"></div>
 </section>
 </section></main>
-<script type="module" src="./src/main.js?v=unified-motion1"></script></body></html>
+<script type="module" src="./src/main.js?v=motion-scale1"></script></body></html>

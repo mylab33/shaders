@@ -1,9 +1,9 @@
 import {effectNode,restoreEffects} from './scene-effects.js';
 import {describeMaterial,restoreMaterials} from './procedural-material.js';
-import {buildSceneGLB} from './scene-glb.js?v=effects1';
+import {buildSceneGLB} from './scene-glb.js?v=motion-scale1';
 import {parseFont,buildGeometry,buildPreviewEdges} from './geometry.js?v=edges1';
 import * as THREE from 'three';
-import {sampleMotion, sampleAnimation} from './scene-motion.js?v=scene-loop1';
+import {sampleMotion, sampleAnimation} from './scene-motion.js?v=motion-scale1';
 import {canvasPointer} from './preview-fullscreen.js';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {TransformControls} from 'three/addons/controls/TransformControls.js';
@@ -457,6 +457,7 @@ export function createScenePreview({canvas, checkShader, makeMaterial, onSelect,
         const local = time - object.start;
         if (!dragging) {
           const pose = previewTiming ? sampleMotion(object, time) : object;
+          root.scale.fromArray(pose.scale);
           root.position.fromArray(pose.position);
           root.rotation.set(...pose.rotation.map(THREE.MathUtils.degToRad));
         }

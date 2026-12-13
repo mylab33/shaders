@@ -7,16 +7,17 @@ export function advanceSceneLoop(time, delta, duration) {
 // Timeline motion is independent of the procedural animation in the object's local frame.
 export function sampleMotion(object, time) {
   const frames = object.keyframes ?? [];
-  let a = {time:0, position:object.position, rotation:object.rotation};
+  const baseScale = object.scale ?? [1,1,1];
+  let a = {time:0, position:object.position, rotation:object.rotation, scale:baseScale};
   for (const b of frames) {
     if (time >= b.time) { a = b; continue; }
     let t = Math.max(0, (time - a.time) / (b.time - a.time));
     if (b.easing === 'ease') t = t * t * (3 - 2 * t);
     if (b.easing === 'hold') t = 0;
-    const mix = field => a[field].map((v, i) => v + (b[field][i] - v) * t);
-    return {position:mix('position'), rotation:mix('rotation')};
+    const mix = field => (a[field] ?? baseScale).map((v, i) => v + ((b[field] ?? baseScale)[i] - v) * t);
+    return {position:mix('position'), rotation:mix('rotation'), scale:mix('scale')};
   }
-  return {position:a.position, rotation:a.rotation};
+  return {position:a.position, rotation:a.rotation, scale:a.scale ?? baseScale};
 }
 
 export function sampleAnimation(animation, seconds) {

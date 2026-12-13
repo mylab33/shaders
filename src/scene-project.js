@@ -13,7 +13,7 @@ export function newScene() {
     title:'Untitled scene', duration:10, viewer:[0, 1.65, 3], assets:[], objects:[]};
 }
 
-export const SHAPES = ['square', 'rectangle', 'cylinder'];
+export const SHAPES = ['square', 'cylinder'];
 export const ANIMATIONS = ['static', 'bounce', 'dance', 'flow'];
 export function shapeDimensions(shape) {
   return shape === 'rectangle' ? [2, 1, 1] : shape === 'cylinder' ? [1, 2, 1] : [1, 1, 1];
@@ -127,7 +127,7 @@ export function validateScene(scene) {
     if (type === 'shape') {
       if (typeof color !== 'string' || !/^#[0-9a-f]{6}$/i.test(color)) throw Error('Invalid shape color.');
       object.color = color;
-      object.shape = item.shape;
+      object.shape = item.shape === 'rectangle' ? 'square' : item.shape;
       if (!SHAPES.includes(object.shape)) throw Error('Invalid object shape.');
       object.dimensions = vector(item.dimensions, .001, 1000);
       object.text = text;
@@ -167,6 +167,7 @@ export function validateScene(scene) {
     object.keyframes = keyframes.map(frame => {
       if (!['linear','ease','hold'].includes(frame.easing)) throw Error('Invalid keyframe interpolation.');
       return {time:number(frame.time, 0, duration), position:vector(frame.position, -1000, 1000),
+        ...(frame.scale === undefined ? {} : {scale:vector(frame.scale, .001, 1000)}),
         rotation:vector(frame.rotation, -360000, 360000), easing:frame.easing};
     }).sort((a, b) => a.time - b.time);
     if (object.keyframes.some((frame, index, frames) => index && frame.time === frames[index-1].time))

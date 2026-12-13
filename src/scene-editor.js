@@ -3,10 +3,10 @@ import {restoreTemporalSettings} from './temporal.js?v=speed1';
 import {defaultEffect} from './scene-effects.js';
 import {DEFAULT_SETTINGS} from './format.js?v=edges1';
 import {download, readFontFile, readMaterialFile} from './package.js?v=import-formats1';
-import {createScenePreview} from './scene-preview.js?v=tap1';
-import {checkAssets, exportScene, newObject, newScene, validateScene, validateSceneShader, shapeDimensions, pruneUnusedAssets} from './scene-project.js?v=shader-files1';
+import {createScenePreview} from './scene-preview.js?v=motion-scale1';
+import {checkAssets, exportScene, newObject, newScene, validateScene, validateSceneShader, shapeDimensions, pruneUnusedAssets} from './scene-project.js?v=motion-scale1';
 
-import {sampleMotion, advanceSceneLoop} from './scene-motion.js?v=scene-loop1';
+import {sampleMotion, advanceSceneLoop} from './scene-motion.js?v=motion-scale1';
 
 const $ = id => document.getElementById(id);
 const degrees = ['X', 'Y', 'Z'];
@@ -63,7 +63,7 @@ function readNumber(input) {
 
 export function keyframePatch(object, key) {
   return {keyframes:[...object.keyframes.filter(frame => frame.time !== key.time), key],
-    ...(key.time === 0 ? {position:key.position, rotation:key.rotation} : {})};
+    ...(key.time === 0 ? {position:key.position, rotation:key.rotation, scale:key.scale ?? object.scale} : {})};
 }
 
 export function initSceneEditor({canvas, checkShader, makeMaterial, ai, restore, save}) {
@@ -194,10 +194,11 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, ai, restore,
     });
     parent.append(group);
   }
-  addVector($('scene-object-transform'), 'position', 'Position (m)');
+  addVector($('scene-base-position'), 'position', 'Position (m)');
   degrees.forEach((_, i) => signedInput(objectInput('rotation' + i), 360000));
-  addVector($('scene-object-transform'), 'scale', 'Scale');
+  addVector($('scene-base-scale'), 'scale', 'Scale');
   addVector($('scene-dimensions'), 'dimensions', 'Dimensions (m)');
+  addVector($('scene-key-transform'), 'keyScale', 'Scale');
   addVector($('scene-key-transform'), 'keyPosition', 'Position (m)');
   addVector($('scene-key-transform'), 'keyRotation', 'Rotation (°)');
 
@@ -213,10 +214,10 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, ai, restore,
   addVector($('scene-effect-offset'),'effectOffset','Local offset (m)');
   function loadKey(object, seconds) {
     const frame = object.keyframes.find(key => key.time === seconds);
-    const pose = frame ?? sampleMotion(object, seconds);
+    const pose = sampleMotion(object, seconds);
     $('scene-key-time').value = seconds;
     $('scene-key-easing').value = frame?.easing ?? 'linear';
-    for (const [field, key] of [['position','keyPosition'],['rotation','keyRotation']])
+    for (const [field, key] of [['scale','keyScale'],['position','keyPosition'],['rotation','keyRotation']])
       pose[field].forEach((v,i) => $(key+i).value = v);
   }
   function selectKey(object, seconds) {
@@ -711,9 +712,6 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, ai, restore,
     document.activeElement?.blur();
   };
 
-  $('scene-key-playhead').onclick = () => {
-    if (currentObject()) loadKey(currentObject(), Math.min(project.duration, Math.round(time * 100) / 100));
-  };
   $('scene-key-time').onchange = () => {
     if (currentObject() && $('scene-key-time').checkValidity() && Number.isFinite($('scene-key-time').valueAsNumber))
       loadKey(currentObject(), $('scene-key-time').valueAsNumber);
@@ -722,10 +720,11 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, ai, restore,
     const object = currentObject();
     if (!object || busy) return;
     if (playing) pause();
-    const fields = [$('scene-key-time'), ...degrees.flatMap((_,i) => [$('keyPosition'+i),$('keyRotation'+i)])];
+    const fields = [$('scene-key-time'), ...degrees.flatMap((_,i) => [$('keyScale'+i),$('keyPosition'+i),$('keyRotation'+i)])];
     if (fields.some(field => !field.checkValidity() || !Number.isFinite(readNumber(field)))) { report('Enter valid keyframe coordinates and time.', true); return; }
     const seconds = $('scene-key-time').valueAsNumber;
     const key = {time:seconds, easing:$('scene-key-easing').value,
+      scale:degrees.map((_, i) => readNumber($('keyScale'+i))),
       position:degrees.map((_, i) => readNumber($('keyPosition'+i))),
       rotation:degrees.map((_, i) => readNumber($('keyRotation'+i)))};
     const patch = keyframePatch(object, key);

@@ -1,3 +1,4 @@
+import {loadCatalog, loadSource} from './shader-catalog.js';
 import {convertShader} from './import-shader.js';
 import {restoreTemporalSettings} from './temporal.js?v=speed1';
 import {defaultEffect} from './scene-effects.js';
@@ -523,16 +524,37 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, ai, restore,
       if (file) void run(() => operation(file));
     };
   };
-  bindUpload('scene-import-shader', async file => {
-    const {source, settings} = await readMaterialFile(file);
+  async function addShader(name, source, settings) {
     const converted = convertShader(source);
     checkShader(converted.code);
     const shader = validateSceneShader({...DEFAULT_SETTINGS, ...settings,
       ...restoreTemporalSettings({speed:1, ...settings}), source:converted.code});
-    const asset = {id:crypto.randomUUID(), type:'shader', name:file.name.slice(0,180)};
+    const asset = {id:crypto.randomUUID(), type:'shader', name:name.slice(0,180)};
     await applySceneSettings({}, new Map(files).set(asset.id, new Blob([JSON.stringify(shader)])), [...project.assets, asset]);
     await saveQueue;
     report(asset.name + ' imported.');
+  }
+  bindUpload('scene-import-shader', async file => {
+    const {source, settings} = await readMaterialFile(file);
+    await addShader(file.name, source, settings);
+  });
+  const picker = $('shader-picker'), galleryFrame = picker.querySelector('iframe');
+  $('browse-shaders').onclick = () => {
+    galleryFrame.src = './gallery/?pick=1';
+    picker.showModal();
+  };
+  picker.addEventListener('close', () => { galleryFrame.src = 'about:blank'; });
+  window.addEventListener('message', event => {
+    if (!picker.open || event.origin !== location.origin || event.source !== galleryFrame.contentWindow ||
+        event.data?.type !== 'shaderlab:pick' || typeof event.data.id !== 'string') return;
+    const id = event.data.id;
+    picker.close();
+    void run(async () => {
+      const catalog = await loadCatalog();
+      const entry = catalog.shaders.find(shader => shader.id === id);
+      if (!entry) throw Error('Shader no longer in the gallery.');
+      await addShader(entry.name, await loadSource(entry), {...catalog.settings, ...entry.settings});
+    });
   });
   bindUpload('scene-font-file', async file => {
     const {bytes,name} = await readFontFile(file);

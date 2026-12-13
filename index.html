@@ -5,7 +5,7 @@
 <title>ShaderLab · Material Studio</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="./style.css?v=source-dialog1">
+<link rel="stylesheet" href="./style.css?v=gallery1">
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.181.2/build/three.module.js",
 "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.181.2/examples/jsm/",
@@ -92,6 +92,12 @@
 <input id="scene-model-import" type="file" hidden>
 <button type="button" data-file-input="scene-import-shader">Import shader…</button>
 <input id="scene-import-shader" type="file" hidden>
+<button type="button" id="browse-shaders">Browse shaders…</button>
+<a href="./gallery/" target="_blank" rel="noopener">Open public gallery ↗</a>
+<dialog id="shader-picker" aria-label="Shader gallery">
+<form method="dialog"><button>Close</button></form>
+<iframe title="Choose a shader"></iframe>
+</dialog>
 <ul id="scene-file-list"></ul>
 </section>
 <section data-section-panel="objects" hidden>
@@ -274,4 +280,4 @@
 <div id="scene-tracks" class="scene-tracks"></div>
 </section>
 </section></main>
-<script type="module" src="./src/main.js?v=motion-scale1"></script></body></html>
+<script type="module" src="./src/main.js?v=gallery1"></script></body></html>

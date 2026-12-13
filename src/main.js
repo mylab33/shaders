@@ -1,3 +1,4 @@
+import {fragment, makeMaterial} from './shader-material.js';
 import {createFullscreenController, bindPreviewTaps} from './preview-fullscreen.js?v=tap1';
 import {temporalSettings,restoreTemporalSettings,advanceTime,temporalSample,temporalContract} from './temporal.js?v=speed1';
 import {convertShader} from './import-shader.js';
@@ -6,7 +7,7 @@ import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {DEFAULT_SETTINGS,NEUTRAL_MATERIAL} from './format.js?v=edges1';
 import {download,readMaterialFile} from './package.js?v=import-formats1';
-import {initSceneEditor} from './scene-editor.js?v=motion-scale1';
+import {initSceneEditor} from './scene-editor.js?v=gallery1';
 import {initAI} from './ai.js?v=motion-scale1';
 
 const $=id=>document.getElementById(id);
@@ -45,15 +46,6 @@ orbit.enableDamping=true;orbit.minDistance=.5;orbit.maxDistance=9;
 scene.add(new THREE.AmbientLight(0xffffff,.7));
 const light=new THREE.DirectionalLight(0xffffff,1.5);light.position.set(2,3,4);scene.add(light);
 
-const VERTEX='out vec2 vUv; out vec3 vPosition; out vec3 vNormal; void main(){vNormal=normalize(normalMatrix*normal);vUv=uv;vPosition=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}';
-function fragment(code){
- return 'precision highp float;\n'+
- 'in vec2 vUv;\nin vec3 vPosition;\nin vec3 vNormal;\nuniform float uAmbient;\nuniform float uLighting;\nuniform float iTime;\n'+
- 'uniform float u_time;\nuniform float u_phase;\n'+
- 'uniform vec3 uPrimary;\nuniform vec3 uSecondary;\nuniform float uScale;\n'+
- 'uniform vec3 uFaceTint;\nout vec4 outColor;\n'+code+
- '\nvoid main(){vec4 c=material(vPosition,vUv,u_time);vec3 n=normalize(vNormal)*(gl_FrontFacing?1.0:-1.0);float l=uAmbient+0.32*max(dot(n,normalize(vec3(0.5,0.8,1.0))),0.0)+0.18*max(dot(n,normalize(vec3(-0.8,0.2,0.5))),0.0);outColor=vec4(c.rgb*mix(1.0,l,uLighting),c.a);}\n';
-}
 const testGL=document.createElement('canvas').getContext('webgl2');
 function checkShader(code){
  if(!testGL)throw Error('WebGL2 unavailable.');
@@ -81,18 +73,6 @@ function updateUniforms(){
    const sample=temporalSample(clock,settings,0,1,0);
    u.iTime.value=sample.time;u.u_time.value=sample.time;u.u_phase.value=sample.phase;
  }
-}
-function makeMaterial(code, configuration, index, edges=false){
- return new THREE.ShaderMaterial({
-  glslVersion:THREE.GLSL3,vertexShader:VERTEX,fragmentShader:fragment(code),
-  transparent:true,side:THREE.DoubleSide,
-  polygonOffset:edges,polygonOffsetFactor:1,polygonOffsetUnits:1,
-  uniforms:{
-   uAmbient:{value:1.15},uLighting:{value:1},iTime:{value:0},u_time:{value:0},u_phase:{value:0},uScale:{value:Number(configuration.scale)},
-   uPrimary:{value:new THREE.Color(configuration.baseColor)},uSecondary:{value:new THREE.Color(configuration.side)},
-   uFaceTint:{value:new THREE.Color([configuration.front,configuration.back,configuration.side][index])}
-  }
- });
 }
 function compile(){
  try{

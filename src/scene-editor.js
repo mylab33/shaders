@@ -1,7 +1,7 @@
 import {DEFAULT_SETTINGS} from './format.js?v=edges1';
-import {readFontFile} from './package.js?v=import-formats1';
-import {createScenePreview} from './scene-preview.js?v=scene-fonts1';
-import {checkAssets, exportScene, newObject, newScene, openScene, validateScene, shapeDimensions, pruneUnusedAssets} from './scene-project.js?v=scene-fonts1';
+import {download, readFontFile} from './package.js?v=import-formats1';
+import {createScenePreview} from './scene-preview.js?v=scene-glb1';
+import {checkAssets, exportScene, newObject, newScene, openScene, validateScene, shapeDimensions, pruneUnusedAssets} from './scene-project.js?v=scene-glb1';
 
 import {sampleMotion, advanceSceneLoop} from './scene-motion.js?v=scene-loop1';
 
@@ -106,9 +106,22 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, currentShade
     sync(keyTime);
   }
 
+  function showSection(section) {
+    for (const button of panel.querySelectorAll('[data-section]')) {
+      if (button.dataset.section === section) button.setAttribute('aria-current','step');
+      else button.removeAttribute('aria-current');
+    }
+    for (const pane of panel.querySelectorAll('[data-section-panel]')) pane.hidden = pane.dataset.sectionPanel !== section;
+  }
+  for (const button of panel.querySelectorAll('[data-section]')) button.onclick = () => {
+    document.activeElement?.blur();
+    showSection(button.dataset.section);
+  };
+
   function select(id, step = id === selected ? editingStep : 1) {
     if (busy || playing) return;
     selected = id;
+    if (id) showSection('objects');
     setStep(step);
     suggestion = undefined;
     $('scene-proposal').hidden = true;
@@ -258,7 +271,15 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, currentShade
       return row;
     }));
     const object = project.objects.find(item => item.id === selected);
-    $('scene-fonts').textContent = project.assets.filter(asset => asset.type === 'font').map(asset => asset.name).join(', ');
+    const sources = project.assets.filter(asset => ['font','model','alphabet'].includes(asset.type));
+    const source = $('scene-source'), previous = source.value;
+    source.replaceChildren(new Option('Empty text object',''), ...sources.map(asset => new Option(asset.name,asset.id)));
+    if (sources.some(asset => asset.id === previous)) source.value = previous;
+    $('scene-file-list').replaceChildren(...sources.map(asset => {
+      const row = document.createElement('li');
+      row.textContent = asset.name + ' · ' + (asset.type === 'model' ? 'GLB' : asset.type);
+      return row;
+    }));
     inspector.hidden = !object;
     if (object) {
       for (const name of ['name', 'text', 'color', 'start', 'end', 'enter', 'shape']) {
@@ -483,7 +504,11 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, currentShade
       await preview.getAlphabet(file);
       await changeObject(object.id, {asset:asset.id}, nextFiles, assets);
     } else {
-      await addObjects([newObject('model', {asset:asset.id, name:asset.name.slice(0,100)})], assets, nextFiles);
+      checkAssets({assets}, nextFiles);
+      const entry = await preview.build(newObject('model',{asset:asset.id}),file);
+      preview.disposal(entry);
+      await applySceneSettings({},nextFiles,assets);
+      await saveQueue;
     }
     report(asset.name + ' added.');
   }
@@ -508,6 +533,7 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, currentShade
     await preview.getFont(blob);
     const asset = {id:crypto.randomUUID(), type:'font', name:name.slice(0,180)};
     await applySceneSettings({}, new Map(files).set(asset.id,blob), [...project.assets,asset]);
+    await saveQueue;
     report(asset.name + ' imported.');
   });
   bindUpload('scene-sound-import', attachSound);
@@ -539,7 +565,19 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, currentShade
     await exportScene(project, files);
     report('Scene exported.');
   });
-  $('scene-add-object').onclick = () => run(() => addObjects([newObject('shape')]));
+  $('scene-add-object').onclick = () => run(async () => {
+    const asset = project.assets.find(item => item.id === $('scene-source').value);
+    const type = asset?.type === 'model' ? 'model' : 'shape';
+    await addObjects([newObject(type,asset ? {asset:asset.id,name:asset.name.slice(0,100)} : {})]);
+    if (asset && type === 'shape') setStep(3);
+  });
+  $('scene-export-glb').onclick = () => run(async () => {
+    report('Exporting GLB…');
+    const bytes = await preview.exportGLB(project);
+    const name = project.title.replace(/[^a-z0-9_-]+/gi,'-').replace(/^-+|-+$/g,'') || 'scene';
+    download(new Blob([bytes],{type:'model/gltf-binary'}),name+'.glb');
+    report('GLB exported.');
+  });
   $('scene-delete').onclick = () => run(async () => {
     const id = selected;
     const objects = project.objects.filter(object => object.id !== id);

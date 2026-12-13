@@ -1,3 +1,4 @@
+import {buildSceneGLB} from './scene-glb.js';
 import {parseFont,buildGeometry,buildPreviewEdges} from './geometry.js?v=edges1';
 import * as THREE from 'three';
 import {sampleMotion, sampleAnimation} from './scene-motion.js?v=scene-loop1';
@@ -372,6 +373,7 @@ export function createScenePreview({canvas, checkShader, makeMaterial, onSelect,
   }
 
   return {
+    exportGLB:project => buildSceneGLB(project,entries),
     scene, camera, build, getFont, getAlphabet, disposal:entry => dispose(entry.root), stopAudio,
     buildGlobalSound, setGlobalSound, updateGlobalSound,
     async resumeAudio() { const context = getListener().context; if (context.state !== 'running') await context.resume(); },

@@ -134,3 +134,8 @@ body.preview-expanded{overflow:hidden}
 #scene-timeline{padding:9px 0}
 #scene-timeline h2{margin:0 0 8px;color:#b2c0d3;font-size:13px}
 @media(max-width:380px){#scene-steps button{font-size:10px}.scene-step-panel{padding:10px}}
+
+#scene-navigation{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+#scene-navigation [aria-current=step]{background:#aaf3d7;color:#10251f;font-weight:750}
+[data-section-panel]{display:grid;gap:12px;min-width:0}
+#scene-file-list:empty{display:none}

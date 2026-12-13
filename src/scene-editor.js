@@ -1,7 +1,7 @@
 import {DEFAULT_SETTINGS} from './format.js?v=edges1';
 import {download, readFontFile} from './package.js?v=import-formats1';
 import {createScenePreview} from './scene-preview.js?v=scene-glb1';
-import {checkAssets, exportScene, newObject, newScene, openScene, validateScene, shapeDimensions, pruneUnusedAssets} from './scene-project.js?v=scene-glb1';
+import {checkAssets, exportScene, newObject, newScene, validateScene, shapeDimensions, pruneUnusedAssets} from './scene-project.js?v=scene-glb1';
 
 import {sampleMotion, advanceSceneLoop} from './scene-motion.js?v=scene-loop1';
 
@@ -520,12 +520,6 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, currentShade
       if (file) void run(() => operation(file));
     };
   };
-  bindUpload('scene-import', async file => {
-    report('Opening scene…');
-    const next = await openScene(file);
-    await replace(next.scene, next.files);
-    report('Scene opened.');
-  });
   bindUpload('scene-alphabet-import', file => importAsset('alphabet', file));
   bindUpload('scene-font-file', async file => {
     const {bytes,name} = await readFontFile(file);

@@ -1,0 +1,49 @@
+{
+  "settings": {
+    "speed": 1,
+    "duration": 8,
+    "scale": 1
+  },
+  "shaders": [
+    {
+      "id": "inka",
+      "name": "Inka",
+      "file": "inka.glsl"
+    },
+    {
+      "id": "clouds",
+      "name": "Clouds",
+      "file": "clouds.glsl"
+    },
+    {
+      "id": "cuzco-bungee",
+      "name": "Cuzco Bungee",
+      "file": "cuzco-bungee.glsl"
+    },
+    {
+      "id": "feuilles",
+      "name": "Feuilles",
+      "file": "feuilles.glsl"
+    },
+    {
+      "id": "fragments",
+      "name": "Fragments",
+      "file": "fragments.glsl"
+    },
+    {
+      "id": "blood",
+      "name": "Blood",
+      "file": "blood.glsl"
+    },
+    {
+      "id": "glass",
+      "name": "Glass",
+      "file": "glass.glsl"
+    },
+    {
+      "id": "tupaqamaru",
+      "name": "Tupaq Amaru",
+      "file": "tupaqamaru.glsl"
+    }
+  ]
+}

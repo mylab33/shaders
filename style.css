@@ -144,3 +144,8 @@ body.preview-expanded{overflow:hidden}
 #scene-source-list{display:grid;gap:6px;margin:12px 0}
 #scene-source-list button{text-align:left;min-height:44px;overflow-wrap:anywhere}
 #scene-source-dialog form{text-align:right}
+#shader-picker{background:#101722;color:#e8eaf4;border:1px solid #405064;border-radius:12px;padding:12px;width:min(900px,94vw);height:86dvh}
+#shader-picker[open]{display:flex;flex-direction:column;gap:8px}
+#shader-picker::backdrop{background:#050a13d9}
+#shader-picker form{align-self:flex-end}
+#shader-picker iframe{border:0;width:100%;flex:1;min-height:0}

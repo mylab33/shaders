@@ -163,10 +163,10 @@ export function validateScene(scene) {
 }
 
 // Assets are implementation details of object and scene properties, not a library.
-export function pruneUnusedAssets(scene, files, keepImportedFonts = false) {
+export function pruneUnusedAssets(scene, files, keepImportedFiles = false) {
   const referenced = new Set([scene.globalSound?.asset,
     ...scene.objects.flatMap(object => [object.asset, object.sound?.asset])]);
-  const assets = scene.assets.filter(asset => referenced.has(asset.id) || (keepImportedFonts && asset.type === 'font'));
+  const assets = scene.assets.filter(asset => referenced.has(asset.id) || (keepImportedFiles && ['font','model'].includes(asset.type)));
   const nextFiles = new Map(assets.filter(asset => files.has(asset.id)).map(asset => [asset.id, files.get(asset.id)]));
   return {scene:{...scene, assets}, files:nextFiles};
 }

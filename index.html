@@ -5,7 +5,7 @@
 <title>ShaderLab · Material Studio</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="./style.css?v=scene-fonts1">
+<link rel="stylesheet" href="./style.css?v=scene-glb1">
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.181.2/build/three.module.js",
 "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.181.2/examples/jsm/",
@@ -60,12 +60,13 @@
 <div class="toolbar nav-bottom"><button id="prev-step">Previous</button><button id="next-step">Next</button></div>
 <p id="ai-status" role="status"></p></section>
 <section class="editor scene-editor" id="scene-editor" hidden>
-<details class="scene-secondary"><summary>Scene settings &amp; files</summary>
-<form id="scene-settings">
-<button type="button" data-file-input="scene-font-file">Import font or font ZIP…</button>
-<input id="scene-font-file" type="file" hidden>
-<div id="scene-fonts" class="subtle"></div>
-
+<nav id="scene-navigation" aria-label="Scene sections">
+<button type="button" data-section="settings" aria-current="step">1 · Scene settings</button>
+<button type="button" data-section="files">2 · Files</button>
+<button type="button" data-section="objects">3 · Objects</button>
+<button type="button" data-section="export">4 · Export</button>
+</nav>
+<section data-section-panel="settings"><form id="scene-settings">
 <div class="scene-fields">
 <label>Title <input id="scene-title" required maxlength="100"></label>
 <label>Duration (s) <input id="scene-duration" type="number" required min=".1" max="600" step="any"></label>
@@ -88,16 +89,18 @@
 </fieldset>
 <p class="scene-hint">Changes are saved automatically.</p>
 </form>
-<div class="scene-files">
+<button id="scene-new" type="button">New scene</button></section>
+<section data-section-panel="files" hidden>
+<button type="button" data-file-input="scene-font-file">Import font or font ZIP…</button>
+<input id="scene-font-file" type="file" hidden>
+<button type="button" data-file-input="scene-model-import">Import model GLB…</button>
+<input id="scene-model-import" type="file" hidden>
+<ul id="scene-file-list"></ul>
 <button type="button" data-file-input="scene-import">Open scene ZIP…</button><input id="scene-import" type="file" hidden>
-<div class="toolbar"><button id="scene-new" type="button">New scene</button><button id="scene-export" type="button">Export scene ZIP</button></div>
-</div>
-</details>
-<div class="scene-workspace-heading">
-<h2>Objects</h2>
-<div class="toolbar"><button id="scene-add-object" type="button" class="scene-primary">+ Add object</button>
-<button type="button" data-file-input="scene-model-import">+ Model (GLB)</button><input id="scene-model-import" type="file" hidden></div>
-</div>
+</section>
+<section data-section-panel="objects" hidden>
+<label>Object source <select id="scene-source"></select></label>
+<button id="scene-add-object" type="button" class="scene-primary">+ Add object</button>
 <div class="scene-object-picker">
 <label>Selected object <select id="scene-objects"></select></label>
 </div>
@@ -225,6 +228,12 @@
 <button id="scene-delete" type="button" class="scene-danger">Delete object</button>
 </details>
 </section>
+</section>
+<section data-section-panel="export" hidden>
+<button id="scene-export-glb" type="button" class="scene-primary">Export scene GLB</button>
+<p class="scene-hint">Meshes, materials and motion. Procedural shaders use fallback colors. Audio stays in the editable project.</p>
+<button id="scene-export" type="button">Save editable scene ZIP</button>
+</section>
 <p id="scene-status" role="status"></p>
 </section>
 <section class="preview" id="preview">
@@ -251,4 +260,4 @@
 <div id="scene-tracks" class="scene-tracks"></div>
 </section>
 </section></main>
-<script type="module" src="./src/main.js?v=scene-fonts1"></script></body></html>
+<script type="module" src="./src/main.js?v=scene-glb1"></script></body></html>

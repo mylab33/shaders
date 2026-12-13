@@ -171,8 +171,7 @@ export function validateScene(scene) {
     }
     return object;
   });
-  return {...newScene(), title:string(scene.title, 100), duration,
-    viewer:vector(scene.viewer, -1000, 1000), assets, objects,
+  return {...newScene(), title:string(scene.title, 100), duration, assets, objects,
     ...(scene.globalSound !== undefined ? {globalSound:validateSound(scene.globalSound, 'global audio')} : {})};
 }
 

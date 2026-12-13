@@ -2,7 +2,7 @@ import {defaultEffect} from './scene-effects.js';
 import {DEFAULT_SETTINGS} from './format.js?v=edges1';
 import {download, readFontFile} from './package.js?v=import-formats1';
 import {createScenePreview} from './scene-preview.js?v=tap1';
-import {checkAssets, exportScene, newObject, newScene, validateScene, shapeDimensions, pruneUnusedAssets} from './scene-project.js?v=effects1';
+import {checkAssets, exportScene, newObject, newScene, validateScene, shapeDimensions, pruneUnusedAssets} from './scene-project.js?v=fixed-view1';
 
 import {sampleMotion, advanceSceneLoop} from './scene-motion.js?v=scene-loop1';
 
@@ -198,7 +198,6 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, currentShade
   addVector($('scene-dimensions'), 'dimensions', 'Dimensions (m)');
   addVector($('scene-key-transform'), 'keyPosition', 'Position (m)');
   addVector($('scene-key-transform'), 'keyRotation', 'Rotation (°)');
-  degrees.forEach((_,i) => signedInput($('scene-view-' + i), 1000));
 
   function animationOptions() {
     const type = objectInput('animation').value;
@@ -374,7 +373,6 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, currentShade
     $('scene-global-sound-volume').disabled = !global;
     $('scene-global-sound-loop').checked = global?.loop ?? true;
     $('scene-global-sound-loop').disabled = !global;
-    project.viewer.forEach((value, index) => { $('scene-view-' + index).value = value; });
     setStep(editingStep);
     syncTime();
   }
@@ -726,8 +724,7 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, currentShade
   });
 
   function readSceneSettings(volumeChanged = false) {
-    const settings = {title:$('scene-title').value.trim(), duration:$('scene-duration').valueAsNumber,
-      viewer:degrees.map((_, index) => readNumber($('scene-view-' + index)))};
+    const settings = {title:$('scene-title').value.trim(), duration:$('scene-duration').valueAsNumber};
     if (project.globalSound) settings.globalSound = {...project.globalSound,
       volume:volumeChanged ? volumeGain($('scene-global-sound-volume').valueAsNumber) : project.globalSound.volume, loop:$('scene-global-sound-loop').checked};
     return settings;
@@ -741,7 +738,6 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, currentShade
       preview.setGlobalSound(await preview.buildGlobalSound(next.globalSound, cleaned.files.get(next.globalSound?.asset)));
     } else if (next.globalSound) preview.updateGlobalSound(next.globalSound);
     time = Math.min(time, next.duration);
-    if (viewMode.isPassenger()) preview.setPassenger(true, next.viewer);
     commit(next, cleaned.files);
   }
 

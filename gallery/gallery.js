@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {loadCatalog, loadSource} from '../src/shader-catalog.js';
+import {loadCatalog, loadSource} from '../src/shader-catalog.js?v=fresh1';
 import {makeMaterial} from '../src/shader-material.js';
 import {DEFAULT_SETTINGS} from '../src/format.js?v=edges1';
 import {temporalSample} from '../src/temporal.js?v=speed1';

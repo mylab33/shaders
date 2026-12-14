@@ -14,6 +14,7 @@ h2{font-size:16px;margin:0 0 8px}h3{font-size:13px;margin:12px 0 0;color:#b8cad9
 h2 span,.subtle{font-size:12px;font-weight:400;color:#8998af}.subtle{line-height:1.5;margin:0}
 label{display:grid;gap:6px;color:#b2c0d3;font-size:12px}label input,label select,label textarea{width:100%;font-size:14px}
 label.check{display:flex;align-items:center;gap:8px}.check input{width:auto}textarea{resize:vertical;line-height:1.5;min-height:90px}
+#source-refine{display:block;width:100%;resize:vertical}
 #source,#source-refine{font:12px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace}
 .toolbar{display:flex;flex-wrap:wrap;gap:9px;align-items:center}.nav-bottom{justify-content:space-between;padding-top:22px}
 #ai-generate,#ai-edit,#export-all{background:#b4f0d7;border-color:#b4f0d7;color:#142720;font-weight:750}

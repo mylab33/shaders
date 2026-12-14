@@ -74,6 +74,11 @@
       "id": "muro-templo-san-pedro",
       "name": "Muro Templo San Pedro",
       "file": "muro_templo_san_pedro-2.glsl"
+    },
+    {
+      "id": "breakball",
+      "name": "Breakball",
+      "file": "breakball.glsl"
     }
   ]
 }

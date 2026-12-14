@@ -16,11 +16,6 @@
       "file": "clouds.glsl"
     },
     {
-      "id": "cuzco-bungee",
-      "name": "Cuzco Bungee",
-      "file": "cuzco-bungee.glsl"
-    },
-    {
       "id": "feuilles",
       "name": "Feuilles",
       "file": "feuilles.glsl"

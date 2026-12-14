@@ -44,6 +44,36 @@
       "id": "tupaqamaru",
       "name": "Tupaq Amaru",
       "file": "tupaqamaru.glsl"
+    },
+    {
+      "id": "peruvian",
+      "name": "Peruvian",
+      "file": "peruvian.glsl"
+    },
+    {
+      "id": "navidad",
+      "name": "Navidad",
+      "file": "navidad.glsl"
+    },
+    {
+      "id": "sol",
+      "name": "Sol",
+      "file": "sol.glsl"
+    },
+    {
+      "id": "qusquo",
+      "name": "Qusquo",
+      "file": "qusquo.glsl"
+    },
+    {
+      "id": "mercado-sol",
+      "name": "Mercado Sol",
+      "file": "mercado-sol.glsl"
+    },
+    {
+      "id": "vase",
+      "name": "Vase",
+      "file": "vase.glsl"
     }
   ]
 }

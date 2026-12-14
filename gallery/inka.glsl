@@ -1,9 +1,15 @@
 vec4 material(vec3 position, vec2 uv, float time) {
     float a = 6.28318530718 * u_phase;
     vec2 st = (uv - 0.5) * max(uScale, 0.001) + 0.5;
-    vec2 g = st * vec2(12.0, 13.0);
-    g += vec2(0.10 * sin(g.y * 0.61) + 0.035 * sin(g.x * 1.8 + g.y),
-              0.085 * sin(g.x * 0.78) + 0.036 * sin(g.y * 1.7 - g.x));
+    vec2 grid = st * vec2(12.0, 13.0);
+
+    float wave = 0.28 * sin(grid.y * 1.16)
+               + 0.13 * sin(grid.y * 1.16 - a)
+               + 0.055 * sin(grid.y * 2.32 + 0.7);
+    vec2 g = grid + vec2(
+        wave + 0.035 * sin(grid.x * 1.8 + grid.y),
+        0.085 * sin(grid.x * 0.78) + 0.036 * sin(grid.y * 1.7 - grid.x)
+    );
     g += 0.018 * vec2(sin(a + st.y * 8.0), cos(a + st.x * 7.0));
 
     vec2 id = floor(g);

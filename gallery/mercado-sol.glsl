@@ -1,9 +1,11 @@
 vec4 material(vec3 position, vec2 uv, float time) {
     const float TAU = 6.28318530718;
     float phase = TAU * u_phase;
+    float stride = sin(16.0 * phase);
+    float stepLift = cos(16.0 * phase);
+    float bob = floor(0.5 - 0.60 * cos(32.0 * phase));
     vec2 p = (uv - 0.5) * max(uScale, 0.001) + 0.5;
 
-    // A slight bias and drape, shared by the stitches and the colorwork.
     float bias = 0.105 * (p.x - 0.5)
                + 0.016 * sin(TAU * (0.83 * p.x + 0.19 * p.y))
                + 0.004 * sin(TAU * (2.1 * p.x - p.y));
@@ -32,20 +34,42 @@ vec4 material(vec3 position, vec2 uv, float time) {
     float band = abs(row - 50.5);
 
     if (y >= 0.0 && y < 20.0) {
-        bool legs = (y < 7.0 && x >= 4.0 && x <= 5.0)
-                 || (y < 6.0 && x >= 11.0 && x <= 12.0);
-        bool body = y >= 5.0 && y <= 10.0 && x >= 3.0 && x <= 13.0;
-        bool neck = y >= 8.0 && y <= 16.0 && x >= 3.0 && x <= 5.0;
-        bool head = y >= 15.0 && y <= 17.0 && x >= 1.0 && x <= 5.0;
-        bool ears = (x == 5.0 && y >= 17.0)
-                 || (x == 3.0 && y == 18.0);
-        bool tail = (x == 14.0 && y >= 8.0 && y <= 11.0)
-                 || (x == 15.0 && y == 11.0);
+        float b = y - bob;
+        bool body = b >= 5.0 && b <= 10.0 && x >= 3.0 && x <= 13.0;
+        bool neck = b >= 8.0 && b <= 16.0 && x >= 3.0 && x <= 5.0;
+        bool head = b >= 15.0 && b <= 17.0 && x >= 1.0 && x <= 5.0;
+        bool ears = (x == 5.0 && b >= 17.0 && b <= 18.0)
+                 || (x == 3.0 && b == 18.0);
+        bool tail = (x == 14.0 && b >= 8.0 && b <= 11.0)
+                 || (x == 15.0 && b == 11.0);
         float rosette = abs(x - 10.0) + abs(y - 15.0);
-        if (legs || body || neck || head || ears || tail) {
-            yarn = mix(cream, mint, (body && rnd.x < 0.16) ? 0.24 : 0.0);
-        } else if (rosette == 3.0 || (x == 10.0 && y == 15.0)) {
+        if (rosette == 3.0 || (x == 10.0 && y == 15.0)) {
             yarn = mod(x, 2.0) == 0.0 ? mint : cream * 0.80;
+        }
+
+        if (y <= 7.0 && x >= 1.0 && x <= 15.0) {
+            // Swinging hooves lift as they move left; planted hooves return low.
+            for (int i = 0; i < 4; ++i) {
+                bool farLeg = i < 2;
+                bool frontLeg = (i == 0 || i == 2);
+                float gait = (i == 0 || i == 3) ? -1.0 : 1.0;
+                float rootX = frontLeg ? 4.25 : 11.65;
+                rootX += farLeg ? 0.90 : 0.0;
+                float swing = max(gait * stepLift, 0.0);
+                float hoofX = rootX - 2.15 * gait * stride;
+                float hoofY = (farLeg ? 1.50 : 0.55) + 2.15 * swing;
+                float rootY = 6.7 + bob;
+                float t = clamp((y - hoofY) / (rootY - hoofY), 0.0, 1.0);
+                float legX = mix(hoofX, rootX, t) - 0.75 * swing * (4.0 * t * (1.0 - t));
+                bool leg = y >= hoofY - 0.65 && y <= rootY && abs(x - legX) < 0.90;
+                bool hoof = abs(y - hoofY) < 0.70 && abs(x - hoofX + 0.25) < 1.12;
+                if (leg || hoof) {
+                    yarn = cream * (farLeg ? 0.72 : 1.0) * (hoof ? 0.87 : 1.0);
+                }
+            }
+        }
+        if (body || neck || head || ears || tail) {
+            yarn = mix(cream, mint, (body && rnd.x < 0.16) ? 0.24 : 0.0);
         }
     } else if (band < 18.0) {
         float r = floor(band - 10.0);
@@ -77,7 +101,6 @@ vec4 material(vec3 position, vec2 uv, float time) {
         }
     }
 
-    // Two rounded yarn legs form each stockinette V.
     vec2 q = f + vec2(0.09 * (rnd.x - 0.5), 0.05 * (rnd.z - 0.5));
     vec2 foot = vec2(0.50, 0.08);
     vec2 dl = vec2(0.16, 0.92) - foot;

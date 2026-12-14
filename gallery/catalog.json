@@ -8,7 +8,7 @@
     {
       "id": "inka",
       "name": "Inka",
-      "file": "inka.glsl"
+      "file": "inka.glsl?v=e6eb3bc2"
     },
     {
       "id": "clouds",
@@ -78,7 +78,15 @@
     {
       "id": "breakball",
       "name": "Breakball",
-      "file": "breakball.glsl?v=40f46570"
+      "file": "breakball.glsl?v=40f46570",
+      "settings": {
+        "speed": 0.6
+      }
+    },
+    {
+      "id": "cuzco-avenida-sol",
+      "name": "Cuzco Avenida Sol",
+      "file": "cuzco_avenida_sol.glsl"
     }
   ]
 }

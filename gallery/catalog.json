@@ -74,6 +74,11 @@
       "id": "vase",
       "name": "Vase",
       "file": "vase.glsl"
+    },
+    {
+      "id": "muro-templo-san-pedro",
+      "name": "Muro Templo San Pedro",
+      "file": "muro_templo_san_pedro-2.glsl"
     }
   ]
 }

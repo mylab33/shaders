@@ -1,4 +1,4 @@
-import {loadCatalog, loadSource} from './shader-catalog.js';
+import {loadCatalog, loadSource} from './shader-catalog.js?v=fresh1';
 import {convertShader} from './import-shader.js';
 import {restoreTemporalSettings} from './temporal.js?v=speed1';
 import {defaultEffect} from './scene-effects.js';

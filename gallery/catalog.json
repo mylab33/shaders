@@ -86,7 +86,7 @@
     {
       "id": "cuzco-avenida-sol",
       "name": "Cuzco Avenida Sol",
-      "file": "cuzco_avenida_sol.glsl"
+      "file": "cuzco_avenida_sol.glsl?v=b300bd4d"
     }
   ]
 }

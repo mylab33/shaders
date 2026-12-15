@@ -47,11 +47,10 @@
 <p class="subtle">Refine the procedural texture.</p><details open><summary>Animation</summary>
 <label>Loop duration (seconds) <input id="duration" type="number" min=".1" max="600" step=".1" value="8"></label>
 <label>Letter phase <select id="phase-mode"><option>Synchronized</option><option>Sequential</option><option>Random</option></select></label>
-<label>Phase spread <input id="phase-spread" type="range" min="0" max="1" step=".01" value="1"></label>
 <small>Sequential phase follows alphabet order. Random phase is stable per Unicode character. Seamless time loops require periodic GLSL.</small></details>
 <label>Refine with prompt<textarea id="refine-prompt" rows="4" placeholder="Keep the material but add fine golden veins…"></textarea></label>
 <div class="toolbar"><button id="ai-edit">Apply OpenAI variation</button><button id="undo-refine" type="button" disabled>↶ Undo</button></div>
-<details open><summary>Edit GLSL</summary><textarea id="source-refine" rows="14" spellcheck="false" aria-label="GLSL code"></textarea>
+<details open><summary>Edit GLSL</summary><textarea id="source-refine" wrap="off" rows="14" spellcheck="false" aria-label="GLSL code"></textarea>
 <pre id="errors-refine" role="status"></pre><button id="ai-repair-refine">Repair with OpenAI</button></details></section>
 <section class="step-panel" data-panel="4" hidden><h2 id="export-heading">Export</h2>
 
@@ -281,4 +280,4 @@
 <div id="scene-tracks" class="scene-tracks"></div>
 </section>
 </section></main>
-<script type="module" src="./src/main.js?v=fresh1"></script></body></html>
+<script type="module" src="./src/main.js?v=refine2"></script></body></html>

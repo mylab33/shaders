@@ -41,11 +41,6 @@
       "file": "tupaqamaru.glsl"
     },
     {
-      "id": "peruvian",
-      "name": "Peruvian",
-      "file": "peruvian.glsl"
-    },
-    {
       "id": "navidad",
       "name": "Navidad",
       "file": "navidad.glsl"
@@ -87,6 +82,16 @@
       "id": "cuzco-avenida-sol",
       "name": "Cuzco Avenida Sol",
       "file": "cuzco_avenida_sol.glsl?v=b300bd4d"
+    },
+    {
+      "id": "psychedelic-peru",
+      "name": "Psychedelic Peru",
+      "file": "psychedelic_peru.glsl"
+    },
+    {
+      "id": "tella-cuzcenia",
+      "name": "Tella Cuzcenia",
+      "file": "tella-cuzcenia.glsl"
     }
   ]
 }

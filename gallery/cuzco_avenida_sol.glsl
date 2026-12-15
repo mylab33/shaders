@@ -23,14 +23,19 @@ vec4 material(vec3 position, vec2 uv, float time) {
 
     vec2 archCenter = vec2(0.168, 0.199);
     vec2 archScale = vec2(0.139, 0.145);
-    vec2 celestial = archCenter + 0.855 * archScale * vec2(orbitX, -abs(orbitY));
-    float localGlow = exp(-7.0 * length((p - celestial) * vec2(1.0, 1.25)));
+    vec2 orbit = 0.855 * archScale * vec2(orbitX, -orbitY);
+    // Half a cycle apart on the same orbit, with the same direction of travel.
+    vec2 sunCenter = archCenter + orbit;
+    vec2 moonCenter = archCenter - orbit;
+    float sunGlow = exp(-7.0 * length((p - sunCenter) * vec2(1.0, 1.25)));
+    float moonGlow = exp(-10.0 * length((p - moonCenter) * vec2(1.0, 1.25)));
     vec3 c = mix(blue * 0.77, blue * 1.15, clamp(p.y * 3.4, 0.0, 1.0));
     c = mix(c, base * 0.48, 0.23);
     c += 0.013 * sin(91.0 * p.x + 74.0 * p.y) * sin(38.0 * p.y - 13.0 * p.x);
     float horizonGlow = exp(-9.0 * abs(p.y - 0.18));
     c += vec3(0.23, 0.085, 0.016) * twilight * horizonGlow;
-    c += localGlow * (sunVis * vec3(0.24, 0.13, 0.04) + moonVis * vec3(0.045, 0.087, 0.18));
+    c += sunGlow * sunVis * vec3(0.24, 0.13, 0.04);
+    c += moonGlow * moonVis * vec3(0.055, 0.105, 0.19);
 
     vec2 starGrid = p * vec2(83.0, 51.0);
     vec2 starId = floor(starGrid);
@@ -51,10 +56,10 @@ vec4 material(vec3 position, vec2 uv, float time) {
     bow *= 0.90 + 0.10 * smoothstep(0.02, 0.16, abs(fract(band) - 0.5));
     bow = mix(bow, mix(bow, vec3(0.19, 0.23, 0.34), 0.61), night);
     float arch = smoothstep(0.75, 0.765, ar) * (1.0 - smoothstep(0.939, 0.952, ar));
-    c = mix(c, bow + vec3(0.11, 0.08, 0.042) * localGlow * sunVis,
+    c = mix(c, bow + vec3(0.11, 0.08, 0.042) * sunGlow * sunVis,
             arch * (1.0 - smoothstep(-0.03, 0.03, a.y)));
 
-    vec2 m = (p - celestial) / vec2(0.041, 0.052);
+    vec2 m = (p - sunCenter) / vec2(0.041, 0.052);
     float mr = length(m);
     float ma = atan(m.y, m.x + 0.00001);
     float ring = 1.0 - smoothstep(0.018, 0.053, min(abs(mr - 0.69), abs(mr - 0.89)));
@@ -66,17 +71,31 @@ vec4 material(vec3 position, vec2 uv, float time) {
     vec3 sunPaint = mix(vec3(0.88, 0.62, 0.29), ink, carving * 0.53);
     c = mix(c, sunPaint, sunDisc);
 
-    vec2 lm = m * 1.17;
+    vec2 lm = (p - moonCenter) / vec2(0.039, 0.049);
     float lr = length(lm);
-    float moonDisc = 1.0 - smoothstep(0.96, 1.02, lr);
-    float crescent = moonDisc * smoothstep(0.89, 0.96, length(lm - vec2(0.40, -0.19)));
-    float crater = 1.0 - smoothstep(0.07, 0.16, length(lm - vec2(-0.62, 0.21)));
-    crater += 0.65 * (1.0 - smoothstep(0.06, 0.13, length(lm - vec2(-0.28, 0.67))));
-    vec3 moonPaint = mix(vec3(0.38, 0.52, 0.77), vec3(0.81, 0.87, 0.96), 0.34 + 0.56 * (1.0 - smoothstep(0.60, 1.0, lr)));
-    moonPaint *= 1.0 - 0.26 * crater;
-    c = mix(c, vec3(0.115, 0.155, 0.255), moonDisc * moonVis * 0.51);
-    c = mix(c, moonPaint, crescent * moonVis);
-    float celestialAccent = sunDisc * 0.29 + crescent * moonVis * 0.73;
+    float moonDisc = (1.0 - smoothstep(0.96, 1.02, lr)) * moonVis;
+    float moonAngle = atan(lm.y, lm.x + 0.00001) * 0.15915494309;
+    vec2 border = vec2(abs(fract(12.0 * moonAngle + 0.5) - 0.5),
+                       (lr - 0.75) * 3.15);
+    float diamonds = abs(abs(border.x) + abs(border.y) - 0.30);
+    float borderCut = 1.0 - smoothstep(0.034, 0.092, diamonds);
+    float rimCut = 1.0 - smoothstep(0.016, 0.047,
+                                   min(abs(lr - 0.59), abs(lr - 0.90)));
+    vec2 q = abs(lm);
+    float major = max(q.x, q.y);
+    float minor = min(q.x, q.y);
+    float crossShape = min(max(major - 0.47, minor - 0.115),
+                           min(max(major - 0.37, minor - 0.225), major - 0.29));
+    float crossCut = 1.0 - smoothstep(0.012, 0.049, abs(crossShape));
+    float centerCut = 1.0 - smoothstep(0.018, 0.048, abs(q.x + q.y - 0.133));
+    float relief = max(max(rimCut, borderCut * 0.82), max(crossCut, centerCut) * 0.91);
+    float silver = clamp(0.70 - 0.28 * lr - 0.20 * lm.y - 0.13 * lm.x, 0.0, 1.0);
+    vec3 moonPaint = mix(vec3(0.40, 0.53, 0.72), vec3(0.94, 0.96, 1.0), silver);
+    moonPaint = mix(moonPaint, vec3(0.20, 0.29, 0.43), relief * 0.56);
+    moonPaint += vec3(0.12, 0.14, 0.15) * smoothstep(0.90, 0.97, lr) *
+                 clamp(0.50 - 0.38 * lm.x - 0.42 * lm.y, 0.0, 1.0);
+    c = mix(c, moonPaint, moonDisc);
+    float celestialAccent = sunDisc * 0.29 + moonDisc * 0.84;
 
     float ridge = 0.272 - 0.255 * p.x
                 + 0.023 * sin(15.0 * p.x + 0.3)

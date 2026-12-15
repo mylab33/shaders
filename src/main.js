@@ -106,7 +106,7 @@ for(const editor of [source,sourceRefine])editor.addEventListener('keydown',e=>{
 compile();
 
 const controls={'base-color':'baseColor',palette:'palette','texture-style':'style','texture-scale':'scale',
- speed:'speed',duration:'duration','phase-mode':'phaseMode','phase-spread':'phaseSpread'};
+ speed:'speed',duration:'duration','phase-mode':'phaseMode'};
 function readControls(){
  for(const [id,key] of Object.entries(controls)){
   const input=$(id);
@@ -119,7 +119,7 @@ function writeControls(){
  $('texture-scale-value').textContent=Number(settings.scale).toFixed(1);
  updateSpeedLabel();
 }
-for(const id of ['base-color','palette','texture-style','texture-scale','speed','duration','phase-mode','phase-spread' ]){
+for(const id of ['base-color','palette','texture-style','texture-scale','speed','duration','phase-mode']){
  $(id).addEventListener('input',()=>{
    readControls();$('texture-scale-value').textContent=Number(settings.scale).toFixed(1);
    clock=Math.min(clock,settings.duration);

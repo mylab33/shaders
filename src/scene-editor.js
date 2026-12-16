@@ -4,8 +4,8 @@ import {restoreTemporalSettings} from './temporal.js?v=speed1';
 import {defaultEffect} from './scene-effects.js';
 import {DEFAULT_SETTINGS} from './format.js?v=edges1';
 import {download, readFontFile, readMaterialFile} from './package.js?v=import-formats1';
-import {createScenePreview} from './scene-preview.js?v=motion-scale1';
-import {checkAssets, exportScene, newObject, newScene, validateScene, validateSceneShader, shapeDimensions, pruneUnusedAssets} from './scene-project.js?v=motion-scale1';
+import {createScenePreview} from './scene-preview.js?v=import-scene1';
+import {checkAssets, exportScene, openScene, newObject, newScene, validateScene, validateSceneShader, shapeDimensions, pruneUnusedAssets} from './scene-project.js?v=motion-scale1';
 
 import {sampleMotion, advanceSceneLoop} from './scene-motion.js?v=motion-scale1';
 
@@ -484,8 +484,12 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, ai, restore,
     const next = validateScene({...project, assets, objects:[...project.objects, ...objects]});
     checkAssets(next, nextFiles);
     const entries = await buildEntries({...next, objects:next.objects.slice(project.objects.length)}, nextFiles);
+    insertObjects(next, nextFiles, entries);
+  }
+
+  function insertObjects(next, nextFiles, entries) {
     entries.forEach(entry => preview.insert(entry));
-    selected = objects.at(-1)?.id ?? selected;
+    selected = entries.at(-1)?.object.id ?? selected;
     setStep(1);
     preview.select(selected);
     commit(next, nextFiles);
@@ -571,14 +575,22 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, ai, restore,
     if (object?.sound) await changeObject(object.id, {sound:undefined});
   });
   bindUpload('scene-model-import', async file => {
-    const asset = {id:crypto.randomUUID(), type:'model', name:file.name.slice(0,180)};
+    const name = file.name.replace(/\.glb$/i, '').trim().slice(0,100) || 'Model';
+    const asset = {id:crypto.randomUUID(), type:'model', name:file.name.trim().slice(0,180) || name};
     const assets = [...project.assets, asset], nextFiles = new Map(files).set(asset.id,file);
-    checkAssets({assets}, nextFiles);
-    const entry = await preview.build(newObject('model',{asset:asset.id}),file);
-    preview.disposal(entry);
-    await applySceneSettings({},nextFiles,assets);
+    const object = newObject('model',{asset:asset.id, name, position:[0,0,0]});
+    const emptyDraft = !project.objects.length && !project.globalSound && project.title === 'Untitled scene';
+    const next = validateScene({...project, assets, objects:[...project.objects, object],
+      title:emptyDraft ? name : project.title});
+    checkAssets(next, nextFiles);
+    const entry = await preview.build(next.objects.at(-1), file);
+    if (entry.modelClip?.duration > 0) {
+      next.duration = Math.min(600, Math.max(emptyDraft ? .1 : project.duration, entry.modelClip.duration));
+    }
+    insertObjects(next, nextFiles, [entry]);
+    showSection('objects');
     await saveQueue;
-    report(asset.name + ' added.');
+    report(asset.name + ' added to the scene.');
   });
   bindUpload('scene-global-sound-import', async file => {
     const asset = {id:crypto.randomUUID(), name:file.name.slice(0,180), type:'audio'};
@@ -609,12 +621,24 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, ai, restore,
       await changeObject(id,{shader, shaderAsset});
     });
   };
+  function confirmReplaceDraft() {
+    const hasDraft = project.objects.length || project.assets.length || project.title !== 'Untitled scene' ||
+      project.duration !== newScene().duration;
+    return !hasDraft || confirm('Replace the current draft? Save an editable scene ZIP first to keep a copy.');
+  }
+
   $('scene-new').onclick = () => {
-    if (project.objects.length || project.assets.length || project.title !== 'Untitled scene') {
-      if (!confirm('Replace the current draft with a new scene? Export it first to keep a copy.')) return;
-    }
+    if (!confirmReplaceDraft()) return;
     void run(() => replace(newScene(), new Map()));
   };
+  bindUpload('scene-project-import', async file => {
+    const imported = await openScene(file);
+    if (!confirmReplaceDraft()) return;
+    await replace(imported.scene, imported.files);
+    showSection('objects');
+    await saveQueue;
+    report(imported.scene.title + ' opened.');
+  });
   $('scene-export').onclick = () => run(async () => {
     report('Packing scene…');
     await exportScene(project, files);

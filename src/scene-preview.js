@@ -1,6 +1,6 @@
 import {effectNode,restoreEffects} from './scene-effects.js';
 import {describeMaterial,restoreMaterials} from './procedural-material.js';
-import {buildSceneGLB} from './scene-glb.js?v=motion-scale1';
+import {buildSceneGLB} from './scene-glb.js?v=import-scene1';
 import {parseFont,buildGeometry,buildPreviewEdges} from './geometry.js?v=edges1';
 import * as THREE from 'three';
 import {sampleMotion, sampleAnimation} from './scene-motion.js?v=motion-scale1';
@@ -273,10 +273,10 @@ export function createScenePreview({canvas, checkShader, makeMaterial, onSelect,
         const result = await modelLoader().parseAsync(await file.arrayBuffer(), '');
         local.add(result.scene);
         entry.particles=restoreEffects(result.scene);
-        if (entry.particles.length && result.animations.length) {
-          entry.particleClip=result.animations[0];
+        if (result.animations.length) {
+          entry.modelClip=result.animations[0];
           entry.mixer=new THREE.AnimationMixer(result.scene);
-          entry.mixer.clipAction(result.animations[0]).play();
+          entry.mixer.clipAction(entry.modelClip).play();
         }
         entry.imported = restoreMaterials(result.scene,object.shaderEdits,checkShader,makeMaterial);
       }

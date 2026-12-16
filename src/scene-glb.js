@@ -61,8 +61,7 @@ function addTracks(root, local, text, object, duration, tracks) {
   }
 }
 
-// Imported effect nodes follow animated ancestors. Bind the first GLB clip
-// to the corresponding cloned nodes and align it with this object's cue.
+// Bind the first imported GLB clip to cloned nodes and align it with the cue.
 function addImportedMotion(source,clone,clip,start,duration,tracks) {
   if (!clip?.duration) return;
   const copies=new Map();
@@ -120,7 +119,7 @@ export async function buildSceneGLB(project, entries) {
       const source = object.type === 'model' ? entry.local.children[0] : entry.text;
       if (!source && !entry.effectNode) continue;
       const content = source ? clone(source) : new THREE.Group();
-      if (entry.particleClip) addImportedMotion(source,content,entry.particleClip,object.start,project.duration,tracks);
+      if (entry.modelClip) addImportedMotion(source,content,entry.modelClip,object.start,project.duration,tracks);
       if (entry.textFit) content.scale.fromArray(entry.textFit);
       const edges = [];
       content.traverse(node => {

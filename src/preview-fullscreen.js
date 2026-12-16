@@ -108,6 +108,7 @@ export function bindPreviewTaps(canvas, {onTap, onDoubleTap, canTap}) {
     }
     clearTimeout(timer);
     last = event;
+    if (!onTap) return;
     const passenger = canTap();
     timer = setTimeout(() => {
       last = undefined;

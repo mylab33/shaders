@@ -3,13 +3,54 @@ import {loadCatalog, loadSource} from '../src/shader-catalog.js?v=fresh1';
 import {makeMaterial} from '../src/shader-material.js';
 import {DEFAULT_SETTINGS} from '../src/format.js?v=edges1';
 import {temporalSample} from '../src/temporal.js?v=speed1';
+import {bindPreviewTaps} from '../src/preview-fullscreen.js?v=gallery1';
 
+const previewWidth = 384, previewHeight = 256;
 const picking = window.parent !== window && new URLSearchParams(location.search).has('pick');
 const status = document.getElementById('status');
 if (picking) {
   document.body.dataset.pick = '';
   document.querySelector('header a').hidden = true;
 }
+
+let expandedCanvas = null, fullscreenPending = false;
+
+function closeExpanded() {
+  if (!expandedCanvas) return;
+  expandedCanvas.classList.remove('gallery-fullscreen');
+  expandedCanvas.focus({preventScroll:true});
+  expandedCanvas = null;
+}
+
+async function toggleFullscreen(canvas) {
+  if (fullscreenPending) return;
+  if (expandedCanvas) {
+    closeExpanded();
+    return;
+  }
+  fullscreenPending = true;
+  try {
+    if (document.fullscreenElement === canvas) {
+      await document.exitFullscreen();
+      return;
+    }
+    if (document.fullscreenEnabled && canvas.requestFullscreen) {
+      await canvas.requestFullscreen();
+      return;
+    }
+  } catch {
+    if (document.fullscreenElement === canvas) return;
+  } finally {
+    fullscreenPending = false;
+  }
+  expandedCanvas = canvas;
+  canvas.classList.add('gallery-fullscreen');
+  canvas.focus({preventScroll:true});
+}
+
+if (!picking) document.addEventListener('keydown', event => {
+  if (event.key === 'Escape') closeExpanded();
+});
 
 async function start() {
   const catalog = await loadCatalog();
@@ -20,9 +61,11 @@ async function start() {
   const jobs = catalog.shaders.map(async entry => {
     const card = document.createElement('figure'), caption = document.createElement('figcaption');
     card.id = entry.id;
+    const preview = document.createElement('div');
+    preview.className = 'shader-preview';
     const canvas = document.createElement('canvas');
-    canvas.width = 384;
-    canvas.height = 256;
+    canvas.width = previewWidth;
+    canvas.height = previewHeight;
     canvas.setAttribute('aria-label', entry.name);
     const title = document.createElement(picking ? 'span' : 'a');
     title.textContent = entry.name;
@@ -41,19 +84,31 @@ async function start() {
       download.textContent = 'GLSL';
       caption.append(download);
     }
-    card.append(canvas, caption);
+    preview.append(canvas);
+    card.append(preview, caption);
     document.getElementById('cards').append(card);
     const settings = {...DEFAULT_SETTINGS,...catalog.settings,...entry.settings};
     try {
       const material = makeMaterial(await loadSource(entry),settings,0);
       previews.push({canvas, ctx:canvas.getContext('2d'), material, settings, visible:false});
       observer.observe(canvas);
-    } catch (error) { canvas.replaceWith(error.message); }
+      if (!picking) {
+        canvas.tabIndex = 0;
+        canvas.setAttribute('aria-keyshortcuts', 'Enter');
+        canvas.classList.add('fullscreen-preview');
+        bindPreviewTaps(canvas, {onDoubleTap:() => toggleFullscreen(canvas)});
+        canvas.addEventListener('keydown', event => {
+          if (event.key === 'Enter' && !event.repeat) {
+            event.preventDefault();
+            toggleFullscreen(canvas);
+          }
+        });
+      }
+    } catch (error) { preview.replaceWith(error.message); }
   });
   document.getElementById(location.hash.slice(1))?.scrollIntoView();
   await Promise.all(jobs);
   const renderer = new THREE.WebGLRenderer({antialias:false,alpha:false});
-  renderer.setSize(384,256,false);
   const camera = new THREE.OrthographicCamera(-1,1,1,-1,.1,10);
   camera.position.z = 1;
   const scene = new THREE.Scene(), mesh = new THREE.Mesh(new THREE.PlaneGeometry(2,2));
@@ -63,8 +118,22 @@ async function start() {
   renderer.setAnimationLoop(now => {
     if (document.hidden || now-last < 1000/24) return;
     last = now;
+    const fullscreenCanvas = document.fullscreenElement || expandedCanvas;
     for (const {canvas, ctx, material, settings, visible} of previews) {
-      if (!visible) continue;
+      if (fullscreenCanvas ? canvas !== fullscreenCanvas : !visible) continue;
+      let width = previewWidth;
+      if (fullscreenCanvas) {
+        const fittedWidth = Math.min(canvas.clientWidth, canvas.clientHeight * previewWidth / previewHeight);
+        width = Math.max(previewWidth, Math.min(1920, Math.round(fittedWidth * window.devicePixelRatio)));
+      }
+      const height = Math.round(width * previewHeight / previewWidth);
+      if (canvas.width !== width || canvas.height !== height) {
+        canvas.width = width;
+        canvas.height = height;
+      }
+      if (renderer.domElement.width !== width || renderer.domElement.height !== height) {
+        renderer.setSize(width,height,false);
+      }
       const sample = temporalSample(now*.001*settings.speed,settings);
       material.uniforms.u_time.value = material.uniforms.iTime.value = sample.time;
       material.uniforms.u_phase.value = sample.phase;

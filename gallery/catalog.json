@@ -97,6 +97,16 @@
       "id": "pescados-paracas",
       "name": "Pescados Paracas",
       "file": "pescados-paracas.glsl"
+    },
+    {
+      "id": "chaman-de-las-orcas-paracas",
+      "name": "Chamán de las Orcas Paracas",
+      "file": "chaman-de-las-orcas-paracas.glsl"
+    },
+    {
+      "id": "tapiz-pachamama",
+      "name": "Tapiz Pachamama",
+      "file": "tapiz-pachamama.glsl"
     }
   ]
 }

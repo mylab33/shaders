@@ -92,6 +92,11 @@
       "id": "tella-cuzcenia",
       "name": "Tella Cuzcenia",
       "file": "tella-cuzcenia.glsl"
+    },
+    {
+      "id": "pescados-paracas",
+      "name": "Pescados Paracas",
+      "file": "pescados-paracas.glsl"
     }
   ]
 }

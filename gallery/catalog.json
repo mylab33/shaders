@@ -107,6 +107,16 @@
       "id": "tapiz-pachamama",
       "name": "Tapiz Pachamama",
       "file": "tapiz-pachamama.glsl"
+    },
+    {
+      "id": "texture-rivera",
+      "name": "Texture Rivera",
+      "file": "texture-rivera.glsl"
+    },
+    {
+      "id": "jade-rivera-pescados",
+      "name": "Jade Rivera – Pescados",
+      "file": "jade-rivera-pescados.glsl"
     }
   ]
 }

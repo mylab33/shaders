@@ -117,6 +117,11 @@
       "id": "jade-rivera-pescados",
       "name": "Jade Rivera – Pescados",
       "file": "jade-rivera-pescados.glsl"
+    },
+    {
+      "id": "mosaico-arbol",
+      "name": "Mosaico Árbol",
+      "file": "mosaico-arbol.glsl"
     }
   ]
 }

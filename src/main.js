@@ -133,7 +133,7 @@ function updateSpeedLabel(){
 }
 document.addEventListener('visibilitychange',()=>{previous=performance.now();});
 const account=document.documentElement.dataset.account;
-if(!account && 'serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(console.warn);
+
 let sceneEditor, editingScene=false, editingAudio=false;
 const fullscreen = createFullscreenController({
  canvas, container:$('preview'), document, orientation:screen.orientation,
@@ -195,13 +195,6 @@ $('export-all').onclick=()=>{
   $('export-status').textContent='material.glsl exported.';
  }catch(error){$('export-status').textContent=error.message;}
 };
-let deferredInstall=null;
-window.addEventListener('beforeinstallprompt',e=>{
- e.preventDefault();deferredInstall=e;$('install-app').hidden=false;
-});
-$('install-app').onclick=async()=>{if(!deferredInstall)return;await deferredInstall.prompt();deferredInstall=null;$('install-app').hidden=true;};
-
-
 function renderTexture(){
  if(mesh)scene.remove(mesh);
  const textureGeometry=new THREE.PlaneGeometry(1.4,1.4);

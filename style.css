@@ -183,3 +183,30 @@ body.preview-expanded{overflow:hidden}
 #project-hub #project-status[data-error=true]{color:#ffb4ad}
 .scene-editor.shared .draft-only,.scene-editor.shared #shared-library{display:none}
 .scene-editor.viewing [inert]{opacity:.64}
+
+#live-mode{border:1px solid #66563c;background:#342d22;color:#ffd69d;border-radius:6px;padding:3px 7px;font-size:12px}
+#live-mode[data-live=true]{background:#153334;border-color:#416960;color:#aaf3d7}
+#project-members{color:#b2c0d3}
+#install-help{max-width:min(360px,calc(100vw - 32px));border-radius:16px;border:1px solid #3f526b;background:#111927;color:#e8eaf4;padding:24px}
+#install-help::backdrop{background:#050a13d9}
+#install-help h2{margin-top:12px;font-size:20px}
+#install-help p{line-height:1.55}
+#install-help button{width:100%;min-height:44px}
+#install-app{color:#aaf3d7;border-color:#416960}
+body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+@media(max-width:740px){
+  header{gap:8px;justify-content:space-between}
+  .workspace-switch{order:2;width:100%}
+  .workspace-switch button,.workspace-switch a{flex:1;justify-content:center}
+  .grow{display:none}
+}
+@media(pointer:coarse){
+  button,.workspace-switch a,select,summary,input:not([type=checkbox]){min-height:44px;touch-action:manipulation}
+  label input,input,select,label select,textarea,label textarea{font-size:16px}
+  label.check{min-height:44px}
+  input[type=checkbox]{height:20px;width:20px}
+  .scene-track{height:40px}
+  .scene-track button{height:36px;min-height:36px}
+  .scene-track .scene-key-marker{width:30px}
+  #scene-controls{justify-content:space-between}
+}

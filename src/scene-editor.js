@@ -81,6 +81,7 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, ai, restore,
   const passenger = $('scene-passenger');
 
   const preview = createScenePreview({canvas, checkShader, makeMaterial,
+    onPose(id,transform) { if (!busy && !readOnly && !playing) collaboration?.pose(id,transform); },
     onSelect:select, onTransform(id, patch) {
       if (busy || readOnly || playing || !id) return;
       changeObject(id, patch).catch(reportError);
@@ -425,6 +426,7 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, ai, restore,
 
   function setReadOnly(value) {
     if (value !== readOnly) preview.setEditable(!value && !playing && time === 0);
+    if (!value) preview.previewPose(null);
     readOnly=value;
     panel.classList.toggle('viewing', value);
     for (const section of ['scene-settings','scene-object','scene-add-object']) $(section).inert=value;
@@ -466,7 +468,7 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, ai, restore,
     }
   }
 
-  async function replace(next, nextFiles, persist = true) {
+  async function replace(next, nextFiles, persist = true, preserveView = false) {
     const used = pruneUnusedAssets(validateScene(next), nextFiles, true);
     next = used.scene;
     nextFiles = used.files;
@@ -487,7 +489,7 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, ai, restore,
     preview.select(undefined);
     time = 0;
     preview.setEditable(!readOnly);
-    if (viewMode.isPassenger()) preview.setPassenger(true, next.viewer);
+    if (!preserveView && viewMode.isPassenger()) preview.setPassenger(true, next.viewer);
     if (persist) commit(next, nextFiles);
     else { project = next; files = nextFiles; sync(); }
   }
@@ -647,10 +649,11 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, ai, restore,
         await run(action);
         if (resume && active && !playing && !busy) startPlayback();
       },
-      busy:()=>busy, setReadOnly, current:()=>({project,files}),
+      previewPose:preview.previewPose, busy:()=>busy, setReadOnly, current:()=>({project,files}),
       async load(next, nextFiles, update) {
         const previous=selected, seconds=time, step=editingStep;
-        await replace(next,nextFiles,false);
+        await replace(next,nextFiles,false,update);
+        preview.previewPose(null);
         if (update) {
           time=Math.min(seconds,project.duration);
           if (project.objects.some(object=>object.id===previous)) {

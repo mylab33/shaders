@@ -91,8 +91,10 @@ One browser tab edits at a time. Viewers can navigate the preview, play
 the timeline and request control. The editor can pass control after
 saving, decline or release it. An idle connection expires after 30 seconds.
 Use Take control when no editor is active. Each participant controls
-their own camera and playback. Changes are saved after a brief pause
-and viewers poll every two seconds. If control is lost with pending
+their own camera and playback. During a drag, viewers at time zero see transient transforms over
+WebSocket. Committed changes, participants and control changes are signalled
+through that same connection. HTTPS handles durable revisions and file transfer.
+If disconnected, the editor pauses shared edits until it reconnects. If control is lost with pending
 changes, download the unsaved ZIP before leaving.
 
 The single-process server stores the latest project revision and its
@@ -101,7 +103,19 @@ no automatic revision history. Keep ZIP backups for milestones.
 Session ownership is in memory and resets on restart. Keep one replica
 and one server process. Existing published snapshots remain available.
 
+### Install on mobile
+
+Open the studio and tap Install. Chrome on Android can install it from the
+browser menu. In iPhone Safari use Share → Add to Home Screen → Open as Web App.
+A standalone window may require a new sign-in. The authenticated studio
+needs connectivity. Its service worker only caches icons, the smoke texture
+and the audio processing module. Navigation, project files and login responses
+are excluded from the cache.
+
 ## Develop and test
+
+    python3 -m pip install -r requirements.txt
+    python3 -m unittest discover -s tests
 
     python3 -m http.server 8080
     npm test

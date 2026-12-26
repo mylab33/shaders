@@ -133,3 +133,60 @@ class ProjectsTest(unittest.TestCase):
         self.send('decline',target=state['ticket'])
         self.assertIsNone(self.send('sync')[1]['requester'])
         self.assertEqual(self.send('release','bob')[0],403)
+
+    def test_mobile_assets_and_protected_websocket(self):
+        manifest = json.loads(LibraryTest.request(self,path='/manifest.webmanifest',user=None)[1])
+        self.assertEqual(manifest['display'], 'standalone')
+        for icon in manifest['icons']:
+            status, data = LibraryTest.request(self,path=icon['src'][1:],user=None)
+            self.assertEqual(status,200)
+            self.assertTrue(data.startswith(b'\x89PNG'))
+        self.send('create')
+        path = '/api/projects/'+self.key+'/live'
+        self.assertEqual(LibraryTest.request(self,path=path,user=None)[0],401)
+        self.assertEqual(LibraryTest.request(self,path=path,origin='https://other.example.org')[0],403)
+        self.assertEqual(LibraryTest.request(self,path=path)[0],426)
+
+    def test_live_transform_and_handoff(self):
+        import socket
+        from wsproto import WSConnection, ConnectionType
+        from wsproto.events import Request, TextMessage, AcceptConnection
+
+        def connect(name):
+            sock = socket.create_connection(self.addr,timeout=3)
+            self.addCleanup(sock.close)
+            ws = WSConnection(ConnectionType.CLIENT)
+            def send(payload):
+                sock.sendall(ws.send(TextMessage(data=json.dumps(payload))))
+
+            def receive():
+                while True:
+                    data = sock.recv(4096)
+                    self.assertTrue(data)
+                    ws.receive_data(data)
+                    for event in ws.events():
+                        yield event
+
+            events = receive()
+            sock.sendall(ws.send(Request(host='localhost', target='/api/projects/'+self.key+'/live',
+                extra_headers=[(b'origin', server.origin.encode()), (b'x-forwarded-user', name.encode())])))
+            self.assertIsInstance(next(events),AcceptConnection)
+            send({'session':name[0]*36})
+            self.assertEqual(json.loads(next(events).data)['type'],'sync')
+            return send,lambda:json.loads(next(events).data)
+
+        self.send('create')
+        self.send('sync','bob')
+        alice, read_alice = connect('alice')
+        bob, read_bob = connect('bob')
+        sample = dict(type='pose',id='cube',position=[1,2,3],rotation=[0,0,0],scale=[1,1,1])
+        alice(sample)
+        self.assertEqual(read_bob(),sample)
+        self.send('request','bob')
+        self.assertEqual(read_alice()['type'],'sync')
+        state = self.send('sync')[1]
+        self.assertEqual(set(state['participants']),{'alice','bob'})
+        self.send('grant',target=state['ticket'])
+        self.assertEqual(read_bob()['type'],'sync')
+        bob(sample)
+        self.assertEqual(read_alice(),sample)

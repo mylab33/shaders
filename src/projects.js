@@ -1,3 +1,4 @@
+import {liveChannel} from './live.js';
 import JSZip from 'jszip';
 import {validateScene, checkAssets, exportScene} from './scene-project.js?v=motion-scale1';
 
@@ -14,13 +15,36 @@ async function request(path='', options={}) {
   return response;
 }
 
-export function setupProjects({current, load, run, busy, setReadOnly}) {
+export function setupProjects({current, load, run, busy, setReadOnly, previewPose}) {
   const session=crypto.randomUUID();
   const select=el('project-list');
   const status=el('project-status');
   const headers=(revision,type)=>({'X-Studio-Session':session, 'X-Studio-Revision':String(revision), 'Content-Type':type});
-  let room, draft, pending=0, saving, polling=false, switching=false, timer, error='';
+  let room, draft, pending=0, saving, syncing=false, switching=false, timer, error='';
   let filesById={};
+  let live=false, wake;
+  const channel=liveChannel({
+    session,
+    onStatus(connected) {
+      if (connected === live) return;
+      live=connected;
+      if (room) render();
+    },
+    onRevision:scheduleSync,
+    onPose(data) { if (!data || (room && !room.editing && !pending)) previewPose(data); }
+  });
+  function scheduleSync() {
+    clearTimeout(wake);
+    if (!room) return;
+    if (busy() || syncing || saving || switching) {
+      wake=setTimeout(scheduleSync,100);
+      return;
+    }
+    void sync();
+  }
+  document.addEventListener('visibilitychange',()=>{
+    if (document.hidden && pending && room?.editing) void flush().catch(()=>{});
+  });
   function show(message='', failed=false) {
     status.textContent=message;
     status.dataset.error=String(failed);
@@ -29,9 +53,12 @@ export function setupProjects({current, load, run, busy, setReadOnly}) {
     el('project-picker').hidden=!!room;
     el('project-session').hidden=!room;
     el('scene-editor').classList.toggle('shared',!!room);
-    setReadOnly(!!room && !room.editing);
+    setReadOnly(!!room && (!live || !room.editing));
     if (!room) return;
     el('project-heading').textContent=room.title;
+    el('live-mode').textContent=!navigator.onLine?'Offline':live?'Live':'Reconnecting…';
+    el('live-mode').dataset.live=String(live);
+    el('project-members').textContent=(room.participants||[]).join(' · ');
     el('project-info').textContent=(room.editing?'You are editing':room.editor?'Viewing · '+room.editor+' is editing':'Viewing · No editor')+
       ' · '+room.viewers+' watching · v'+room.revision;
     el('project-session').dataset.editing=String(room.editing);
@@ -44,7 +71,7 @@ export function setupProjects({current, load, run, busy, setReadOnly}) {
     el('project-rescue').hidden=!pending || !(error || !room.editing);
     el('project-wait').textContent=room.requested?'Waiting for the editor…':
       !room.editing && room.requester?'Someone else requested control.':'';
-    show(error || (pending?'Saving changes…':room.editing?'All changes saved':'Following live changes'),!!error);
+    show(error || (!live?'Waiting for the live connection…':pending?'Saving changes…':room.editing?'All changes saved':'Following live changes'),!!error);
   }
 
   async function refresh() {
@@ -91,6 +118,7 @@ export function setupProjects({current, load, run, busy, setReadOnly}) {
     filesById=doc.files;
     error='';
     history.replaceState(null,'','?project='+room.id);
+    channel.open(base+'/'+room.id+'/live');
     render();
   }
   async function join(id) {
@@ -105,7 +133,7 @@ export function setupProjects({current, load, run, busy, setReadOnly}) {
     if (!room) return false;
     pending++;
     clearTimeout(timer);
-    timer=setTimeout(()=>flush().catch(()=>{}),500);
+    timer=setTimeout(()=>flush().catch(()=>{}),90);
     render();
     return true;
   }
@@ -133,16 +161,11 @@ export function setupProjects({current, load, run, busy, setReadOnly}) {
     if (pending) await flush();
   }
   async function sync() {
-    if (!room || polling) return;
-    if (switching || busy()) {
-      if (room.editing && pending) await control(room.id,'sync',room.revision).catch(()=>{});
-      return;
-    }
-    polling=true;
+    syncing=true;
     const before=room;
     try {
       const doc=await control(before.id,'sync',before.revision);
-      if (before!==room || switching || saving) return;
+      if (before!==room || switching || saving || busy()) return scheduleSync();
       if (pending && (!doc.editing || doc.scene)) {
         room={...room, editing:false, editor:doc.editor, requester:null, requested:false};
         error='Control lost. Download your unsaved ZIP before leaving.';
@@ -157,14 +180,11 @@ export function setupProjects({current, load, run, busy, setReadOnly}) {
         if (!pending) error='';
       }
       render();
-      if (pending && room.editing) {
-      try { await flush(); }
-      catch (e) { if (action!=='leave') throw e; }
-    }
+      if (pending && room.editing) await flush();
     } catch (e) {
       error=e.message;
       render();
-    } finally { polling=false; }
+    } finally { syncing=false; }
   }
   async function act(action) {
     const id=room.id, target=room.ticket;
@@ -177,6 +197,8 @@ export function setupProjects({current, load, run, busy, setReadOnly}) {
       await control(id,'leave',room.revision).catch(()=>{});
       await load(draft.project,draft.files,false);
       room=draft=null;
+      channel.close();
+      clearTimeout(wake);
       filesById={};
       pending=0;
       clearTimeout(timer);
@@ -222,10 +244,9 @@ export function setupProjects({current, load, run, busy, setReadOnly}) {
     if (room && !pending) fetch(base+'/'+room.id+'/control',{method:'POST',keepalive:true,
       headers:headers(room.revision,'application/json'),body:JSON.stringify({action:'leave'})}).catch(()=>{});
   });
-  setInterval(sync,2000);
   el('project-hub').hidden=false;
   refresh().catch(e=>show(e.message,true));
-  return {change, async restoreLink(){
+  return {change, pose(id,transform) { if (room?.editing) channel.pose(id,transform); }, async restoreLink(){
     const match=location.search.match(/^\?project=([a-f0-9]{32})$/);
     if (match) await join(match[1]).catch(e=>show(e.message,true));
   }};

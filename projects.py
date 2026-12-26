@@ -41,6 +41,15 @@ class Session:
     def __init__(self):
         self.owner = self.request = None
         self.members = {}
+        self.peers = set()
+
+    def presence(self):
+        return self.owner, self.request, set(self.members)
+
+    def notify(self, sender):
+        for peer in self.peers:
+            if peer.who != sender:
+                peer.notify()
 
     def touch(self, who, name):
         now = time.monotonic()
@@ -85,6 +94,7 @@ class Session:
     def state(self, who, doc, revision):
         name = lambda key: self.members[key][0] if key else None
         result = dict(summary(doc), editor=name(self.owner), editing=self.owner == who,
+                      participants=[name(k) for k in self.members],
                       viewers=len(self.members) - int(bool(self.owner)),
                       requester=name(self.request), requested=self.request == who,
                       ticket=ticket(self.request) if self.request and self.owner == who else None)
@@ -186,6 +196,7 @@ def save(handler, root, folder, session, who, name, revision, size, creating):
             session.touch(who, name)
             sessions[folder.name] = session
             session.owner = who
+            session.notify(who)
             return session.state(who, doc, doc['revision']) | {'files': doc['files']}
     finally:
         upload.unlink(missing_ok=True)
@@ -221,8 +232,11 @@ def post(handler, root, writer, user):
             with guard:
                 doc = read(folder/'scene.json')
                 session = sessions.setdefault(key, Session())
+                before = session.presence()
                 session.touch(who, name)
                 session.control(who, payload['action'], payload.get('target'))
+                if before != session.presence():
+                    session.notify(who)
                 result = session.state(who, doc, revision)
         else:
             with guard:

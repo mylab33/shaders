@@ -1,3 +1,4 @@
+import live
 import projects
 from http.server import SimpleHTTPRequestHandler,ThreadingHTTPServer
 from pathlib import Path
@@ -11,7 +12,13 @@ origin=os.environ['STUDIO_ORIGIN']
 lock=threading.Lock()
 MB=1024**2
 
+PUBLIC = {'/manifest.webmanifest','/icons/icon-192.png','/icons/icon-512.png',
+          '/icons/maskable-512.png','/icons/apple-touch-icon.png','/icons/icon.svg'}
+
+
 class Studio(SimpleHTTPRequestHandler):
+    extensions_map = {**SimpleHTTPRequestHandler.extensions_map,
+                      '.webmanifest':'application/manifest+json'}
     def __init__(self,*args,**kw):
         super().__init__(*args,directory=str(site),**kw)
 
@@ -34,13 +41,16 @@ class Studio(SimpleHTTPRequestHandler):
         self.send_error(404)
 
     def do_HEAD(self):
-        if not self.headers.get('X-Forwarded-User'): return self.send_error(401)
+        if urlsplit(self.path).path not in PUBLIC and not self.headers.get('X-Forwarded-User'): return self.send_error(401)
         super().do_HEAD()
 
     def do_GET(self):
         user=self.headers.get('X-Forwarded-User')
-        if not user: return self.send_error(401)
         path=urlsplit(self.path).path
+        if path in PUBLIC: return super().do_GET()
+        if not user: return self.send_error(401)
+        stream=re.fullmatch('/api/projects/([a-f0-9]{32})/live',path)
+        if stream: return live.serve(self,stream[1],user,origin,data)
         if path.startswith('/api/projects'): return projects.get(self,data,path)
         if path=='/api/scenes':
             rows=[json.loads(p.read_bytes()) for p in data.glob('*.json')]

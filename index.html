@@ -1,8 +1,12 @@
 <!doctype html>
 <html lang="en" data-account=""><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0c101b">
-<title>ShaderLab · Material Studio</title>
+<title>ShaderLab</title>
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ShaderLab">
+<link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
+<script src="./src/install.js" defer></script>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="./style.css?v=refine-width1">
@@ -13,14 +17,19 @@
 "jszip":"https://esm.sh/jszip@3.10.1"}}
 </script>
 </head><body>
-<header><strong>◈ ShaderLab</strong><span>Material Studio · Voxen / Quest 3</span>
+<header><strong>◈ ShaderLab</strong><span>Voxen · Quest 3</span>
 <nav class="workspace-switch" aria-label="Workspace">
 <button id="workspace-material" type="button" aria-pressed="true">Materials</button>
 <button id="workspace-scene" type="button" aria-pressed="false">Scenes</button>
 <button id="workspace-audio" type="button" aria-pressed="false">Audio</button>
 <a href="./gallery/" target="_blank" rel="noopener">Gallery</a>
 </nav><div class="grow"></div><span id="status" role="status">Initializing…</span>
-<button id="install-app" hidden>Install</button></header>
+<button id="install-app" type="button" hidden>Install</button></header>
+<dialog id="install-help" aria-labelledby="install-title">
+<img src="./icons/icon-192.png" alt="" width="56" height="56">
+<h2 id="install-title">Install ShaderLab</h2>
+<p id="install-steps"></p><form method="dialog"><button class="scene-primary">Got it</button></form>
+</dialog>
 <dialog id="key-dialog" aria-labelledby="key-title"><form id="key-form" method="dialog">
 <h2 id="key-title">Connect OpenAI</h2><p>A personal API key is required to generate materials and convert lettering photos with OpenAI. You can continue without AI.</p>
 <input id="key-account" name="username" value="OpenAI API" autocomplete="username" readonly hidden>
@@ -70,7 +79,8 @@
 </div>
 <div id="project-session" hidden>
 <div class="project-row"><strong id="project-heading"></strong><button type="button" id="project-copy">Copy link</button></div>
-<p id="project-info"></p>
+<div class="project-row"><span id="live-mode">Connecting</span><p id="project-info"></p></div>
+<p id="project-members" aria-label="Participants"></p>
 <div id="give-control" hidden><span id="requester"></span>
 <div class="toolbar"><button type="button" id="project-grant" class="scene-primary">Pass control</button><button type="button" id="project-decline">Decline</button></div></div>
 <p id="project-wait"></p>

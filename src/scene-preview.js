@@ -72,7 +72,7 @@ export function fitTextToDimensions(text, dimensions) {
   return fit;
 }
 
-export function createScenePreview({canvas, checkShader, makeMaterial, onSelect, onTransform}) {
+export function createScenePreview({canvas, checkShader, makeMaterial, onSelect, onTransform, onPose}) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#111827');
   const camera = new THREE.PerspectiveCamera(55, 1, .03, 1200);
@@ -83,7 +83,9 @@ export function createScenePreview({canvas, checkShader, makeMaterial, onSelect,
   orbit.update();
   orbit.enabled = false;
   const transform = new TransformControls(camera, canvas);
+  if (globalThis.matchMedia?.('(pointer:coarse)').matches) transform.setSize(1.3);
   const gizmo = transform.getHelper();
+  let remotePose;
   const grid = new THREE.GridHelper(24, 24, '#64948f', '#34445a');
   const light = new THREE.DirectionalLight(0xffffff, 2);
   light.position.set(3, 5, 4);
@@ -107,16 +109,18 @@ export function createScenePreview({canvas, checkShader, makeMaterial, onSelect,
     dragging = event.value;
     orbit.enabled = active && !passenger && !dragging;
   });
-  transform.addEventListener('mouseUp', () => {
+  function sendTransform(callback) {
     const object = transform.object;
     if (!object) return;
     const round = value => Math.round(value * 1000) / 1000;
-    onTransform(selected, {
+    callback?.(selected, {
       position:object.position.toArray().map(round),
       scale:object.scale.toArray().map(value => Math.max(.001, round(value))),
       rotation:[object.rotation.x, object.rotation.y, object.rotation.z].map(value => round(THREE.MathUtils.radToDeg(value)))
     });
-  });
+  }
+  transform.addEventListener('objectChange',()=>{if (dragging) sendTransform(onPose);});
+  transform.addEventListener('mouseUp',()=>sendTransform(onTransform));
   canvas.addEventListener('pointerdown', event => {
     if (!active || event.button !== 0) return;
     const point = canvasPointer(canvas, event);
@@ -426,6 +430,9 @@ export function createScenePreview({canvas, checkShader, makeMaterial, onSelect,
       }
       updateControls();
     },
+    previewPose(value) {
+      remotePose=value && {...value,until:performance.now()+1400};
+    },
     select(id) { selected = id; updateControls(); },
     remove(id) {
       const entry = entries.get(id);
@@ -447,6 +454,7 @@ export function createScenePreview({canvas, checkShader, makeMaterial, onSelect,
     },
     update(object) { apply(entries.get(object.id), object); },
     frame(time, playing, previewTiming, playAudio) {
+      if (remotePose && performance.now()>remotePose.until) remotePose=null;
       if (!passenger && orbit.enabled) orbit.update();
       if (globalSound) {
         const offset = soundOffset({start:0, end:null, sound:globalSound.config}, time, globalSound.sound.buffer.duration);
@@ -456,7 +464,8 @@ export function createScenePreview({canvas, checkShader, makeMaterial, onSelect,
         const {root, local:group, object, sound, animate, text, textFit, shape} = entry;
         const local = time - object.start;
         if (!dragging) {
-          const pose = previewTiming ? sampleMotion(object, time) : object;
+          const pose = !playing && time===0 && remotePose?.id===object.id ? remotePose :
+            previewTiming ? sampleMotion(object, time) : object;
           root.scale.fromArray(pose.scale);
           root.position.fromArray(pose.position);
           root.rotation.set(...pose.rotation.map(THREE.MathUtils.degToRad));

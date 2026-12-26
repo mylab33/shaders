@@ -51,3 +51,85 @@ class LibraryTest(unittest.TestCase):
         self.assertNotEqual(first['id'], second['id'])
         self.assertEqual(self.request(path='/api/scenes/'+first['id'], user='bob'),
                          (200, buf.getvalue()))
+
+
+class ProjectsTest(unittest.TestCase):
+    setUp = LibraryTest.setUp
+
+    def send(self, action, user='alice', revision=0, target=None, token=None):
+        data = dict(action=action, target=target)
+        headers = {'Origin':server.origin, 'X-Forwarded-User':user,
+                   'X-Studio-Session':token or ('a' if user == 'alice' else 'b')*36,
+                   'X-Studio-Revision':str(revision)}
+        if action in ('create', 'save'):
+            buf = io.BytesIO()
+            with zipfile.ZipFile(buf, 'w') as archive:
+                archive.writestr('manifest.json', json.dumps(dict(
+                    format='shaderlab-scene', version=2, title=user, objects=[],
+                    assets=[dict(id='track', type='audio', name='track.wav')])))
+                if action == 'create':
+                    archive.writestr('assets/track', b'recording')
+            body = buf.getvalue()
+            headers['Content-Type'] = 'application/zip'
+            path = '' if action == 'create' else '/'+self.key+'/save'
+        else:
+            body = json.dumps(data).encode()
+            headers['Content-Type'] = 'application/json'
+            path = '/'+self.key+'/control'
+        with contextlib.closing(http.client.HTTPConnection(*self.addr,timeout=5)) as conn:
+            conn.request('POST','/api/projects'+path,body=body,headers=headers)
+            response = conn.getresponse()
+            doc = json.loads(response.read())
+            if action == 'create':
+                self.key = doc['id']
+            return response.status, doc
+
+    def test_control_handoff_and_revisions(self):
+        _, project = self.send('create')
+        self.assertTrue(project['editing'])
+        self.assertEqual(self.send('take','bob')[0],409)
+        self.assertEqual(self.send('save','bob',1)[0],403)
+        self.assertEqual(self.send('save','alice',1,token='b'*36)[0],403)
+        self.assertTrue(self.send('request','bob')[1]['requested'])
+        state = self.send('sync',revision=1)[1]
+        self.assertNotIn('scene', state)
+        self.assertEqual(state['viewers'],1)
+        self.assertEqual(self.send('grant', target='wrong')[0],409)
+        self.assertFalse(self.send('grant',target=state['ticket'])[1]['editing'])
+        self.assertEqual(self.send('save','alice',1)[0],403)
+        self.assertEqual(self.send('save','bob',1)[1]['revision'],2)
+        self.assertEqual(self.send('save','bob',1)[0],409)
+        latest = self.send('sync')[1]
+        self.assertEqual(latest['scene']['title'],'bob')
+        self.assertEqual(latest['files'], project['files'])
+        path = '/api/projects/'+self.key+'/files/'+latest['files']['track']
+        self.assertEqual(LibraryTest.request(self,path=path),(200,b'recording'))
+        self.assertEqual(LibraryTest.request(self,path=path,user=None)[0],401)
+
+    def test_expiry_restart_and_release(self):
+        from unittest.mock import patch
+        self.send('create')
+        with patch('projects.time.monotonic',return_value=server.projects.time.monotonic()+31):
+            self.assertTrue(self.send('take','bob')[1]['editing'])
+            self.assertEqual(self.send('save',revision=1)[0],403)
+            self.send('release','bob')
+            self.assertTrue(self.send('take')[1]['editing'])
+        server.projects.sessions.clear()
+        state = self.send('sync','bob')[1]
+        self.assertIsNone(state['editor'])
+        self.assertEqual(state['scene']['title'],'alice')
+        self.assertEqual(self.send('save',revision=1)[0],403)
+        self.send('take','bob')
+        self.send('leave','bob')
+        self.assertTrue(self.send('take')[1]['editing'])
+
+    def test_request_can_be_declined_or_cancelled(self):
+        self.send('create')
+        self.send('request','bob')
+        self.send('cancel','bob')
+        self.assertIsNone(self.send('sync')[1]['requester'])
+        self.send('request','bob')
+        state = self.send('sync')[1]
+        self.send('decline',target=state['ticket'])
+        self.assertIsNone(self.send('sync')[1]['requester'])
+        self.assertEqual(self.send('release','bob')[0],403)

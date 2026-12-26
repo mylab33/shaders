@@ -1,3 +1,4 @@
+import {setupProjects} from './projects.js';
 import {setupLibrary} from './library.js';
 import {loadCatalog, loadSource} from './shader-catalog.js?v=fresh1';
 import {convertShader} from './import-shader.js';
@@ -71,7 +72,7 @@ export function keyframePatch(object, key) {
 export function initSceneEditor({canvas, checkShader, makeMaterial, ai, restore, save}) {
   let project = newScene(), files = new Map(), selected, time = 0, playing = false;
   let active = false, busy = false, restored = false, suggestion, saveQueue = Promise.resolve();
-  let editingStep = 1;
+  let editingStep = 1, collaboration, readOnly = false;
   const panel = $('scene-editor');
   const controls = $('scene-controls');
   const inspector = $('scene-object');
@@ -81,7 +82,7 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, ai, restore,
 
   const preview = createScenePreview({canvas, checkShader, makeMaterial,
     onSelect:select, onTransform(id, patch) {
-      if (busy || playing || !id) return;
+      if (busy || readOnly || playing || !id) return;
       changeObject(id, patch).catch(reportError);
     }
   });
@@ -108,7 +109,7 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, ai, restore,
     files = used.files;
     suggestion = undefined;
     $('scene-proposal').hidden = true;
-    saveDraft();
+    if (!collaboration?.change()) saveDraft();
     sync(keyTime);
   }
 
@@ -226,7 +227,7 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, ai, restore,
     if (playing || busy) return;
     select(object.id, MOTION_STEP);
     time = seconds;
-    preview.setEditable(time === 0);
+    preview.setEditable(!readOnly && time === 0);
     syncTime();
     loadKey(object, seconds);
   }
@@ -391,7 +392,7 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, ai, restore,
 
   function pause(preserveOneShots = false) {
     playing = false;
-    preview.setEditable(time === 0);
+    preview.setEditable(!readOnly && time === 0);
     preview.stopAudio(preserveOneShots);
     syncTime();
   }
@@ -422,6 +423,15 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, ai, restore,
     if (currentObject()) loadKey(currentObject(), 0);
   }
 
+  function setReadOnly(value) {
+    if (value !== readOnly) preview.setEditable(!value && !playing && time === 0);
+    readOnly=value;
+    panel.classList.toggle('viewing', value);
+    for (const section of ['scene-settings','scene-object','scene-add-object']) $(section).inert=value;
+    panel.querySelector('[data-section-panel="files"]').inert=value;
+    $('scene-transform').disabled=value;
+  }
+
   async function run(action, allowStepNavigation = false) {
     if (busy) return;
     busy = true;
@@ -439,6 +449,7 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, ai, restore,
       busy = false;
       locked.forEach(element => { element.inert = false; });
       controls.inert = false;
+      setReadOnly(readOnly);
       if (viewMode.isFullscreen() && active) startPlayback(true);
       else preview.setActive(active && !playing);
     }
@@ -475,7 +486,7 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, ai, restore,
     setStep(1);
     preview.select(undefined);
     time = 0;
-    preview.setEditable(true);
+    preview.setEditable(!readOnly);
     if (viewMode.isPassenger()) preview.setPassenger(true, next.viewer);
     if (persist) commit(next, nextFiles);
     else { project = next; files = nextFiles; sync(); }
@@ -630,6 +641,28 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, ai, restore,
   }
 
   if (document.documentElement.dataset.account) {
+    collaboration=setupProjects({
+      async run(action) {
+        const resume=playing;
+        await run(action);
+        if (resume && active && !playing && !busy) startPlayback();
+      },
+      busy:()=>busy, setReadOnly, current:()=>({project,files}),
+      async load(next, nextFiles, update) {
+        const previous=selected, seconds=time, step=editingStep;
+        await replace(next,nextFiles,false);
+        if (update) {
+          time=Math.min(seconds,project.duration);
+          if (project.objects.some(object=>object.id===previous)) {
+            selected=previous;
+            preview.select(previous);
+            setStep(step);
+          }
+          preview.setEditable(!readOnly && time===0);
+          sync();
+        }
+      }
+    });
     $('shared-library').hidden=false;
     const refreshLibrary = setupLibrary({run, current:()=>({project,files}), replace, confirmReplaceDraft, report});
     refreshLibrary().catch(reportError);
@@ -784,7 +817,7 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, ai, restore,
     void changeObject(object.id, patch, files, project.assets, seconds).then(() => {
       time = seconds;
       syncTime();
-      preview.setEditable(time === 0);
+      preview.setEditable(!readOnly && time === 0);
       report('Keyframe saved.');
     }).catch(reportError);
   }
@@ -824,7 +857,7 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, ai, restore,
   const settingsForm = $('scene-settings');
   settingsForm.onchange = event => {
     if (busy || event.target.type === 'file' || !settingsForm.checkValidity()) return;
-    void applySceneSettings(readSceneSettings(event.target.id === 'scene-global-sound-volume')).then(() => report('Scene settings saved.')).catch(reportError);
+    void applySceneSettings(readSceneSettings(event.target.id === 'scene-global-sound-volume')).then(() => report(collaboration && panel.classList.contains('shared')?'':'Scene settings saved.')).catch(reportError);
   };
   settingsForm.onsubmit = event => {
     event.preventDefault();
@@ -842,7 +875,7 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, ai, restore,
   $('scene-time').oninput = event => {
     preview.stopAudio();
     time = event.target.valueAsNumber;
-    preview.setEditable(!playing && time === 0);
+    preview.setEditable(!readOnly && !playing && time === 0);
     syncTime();
     if (!playing && currentObject()) loadKey(currentObject(), Math.min(project.duration, Math.round(time * 100) / 100));
   };
@@ -884,6 +917,7 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, ai, restore,
     const draft = await restore();
     if (draft) await replace(draft.project, draft.files, false);
     restored = true;
+    await collaboration?.restoreLink();
   }
 
   sync();
@@ -894,6 +928,7 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, ai, restore,
       await run(async () => {
         try {
           await restoreDraft();
+          if (readOnly) throw Error('Request control in Scenes before attaching audio.');
           if (!confirm('Use this recording as the global sound for “'+project.title+'”? Any existing global track will be replaced.')) return;
           await attachGlobal(file);
           await saveQueue;

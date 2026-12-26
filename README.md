@@ -80,6 +80,27 @@ authenticating proxy in the same pod. The server listens on 127.0.0.1:8080
 and trusts X-Forwarded-User from that proxy. Keep the 5 GiB volume backed up.
 The library accepts archives up to 193 MiB with a total limit of 4800 MiB.
 
+### Live shared projects
+
+On the authenticated site, open Scenes → Share current draft to start an
+editable project. Copy link to invite other studio users, or use Refresh
+and Join. All authenticated users can view all projects. The local draft
+is kept separate and restored when you leave.
+
+One browser tab edits at a time. Viewers can navigate the preview, play
+the timeline and request control. The editor can pass control after
+saving, decline or release it. An idle connection expires after 30 seconds.
+Use Take control when no editor is active. Each participant controls
+their own camera and playback. Changes are saved after a brief pause
+and viewers poll every two seconds. If control is lost with pending
+changes, download the unsaved ZIP before leaving.
+
+The single-process server stores the latest project revision and its
+assets under /data/projects. Assets are reused across edits. There is
+no automatic revision history. Keep ZIP backups for milestones.
+Session ownership is in memory and resets on restart. Keep one replica
+and one server process. Existing published snapshots remain available.
+
 ## Develop and test
 
     python3 -m http.server 8080

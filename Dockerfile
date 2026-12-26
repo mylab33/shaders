@@ -8,7 +8,7 @@ COPY docs/ /www/docs/
 # Only reachable by a trusted reverse proxy in the same pod.
 FROM python:3.12-slim AS studio
 COPY --from=site /www/ /www/
-COPY server.py /app/server.py
+COPY server.py projects.py /app/
 USER 10001:10001
 CMD ["python", "-B", "/app/server.py"]
 

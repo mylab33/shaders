@@ -337,3 +337,5 @@ function setWorkspace(workspace){
  $('canvas').setAttribute('aria-describedby',editingScene?'scene-controls':'fullscreen-help');
 }
 for(const name of ['material','scene','audio']) $('workspace-'+name).onclick=()=>setWorkspace(name);
+
+if (account && /^\?project=[a-f0-9]{32}$/.test(location.search)) setWorkspace('scene');

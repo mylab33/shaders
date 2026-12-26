@@ -1,3 +1,4 @@
+import projects
 from http.server import SimpleHTTPRequestHandler,ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -40,6 +41,7 @@ class Studio(SimpleHTTPRequestHandler):
         user=self.headers.get('X-Forwarded-User')
         if not user: return self.send_error(401)
         path=urlsplit(self.path).path
+        if path.startswith('/api/projects'): return projects.get(self,data,path)
         if path=='/api/scenes':
             rows=[json.loads(p.read_bytes()) for p in data.glob('*.json')]
             return self.reply(200,sorted(rows,key=lambda x:x['date'],reverse=True))
@@ -65,6 +67,7 @@ class Studio(SimpleHTTPRequestHandler):
     def do_POST(self):
         user=self.headers.get('X-Forwarded-User')
         if not user or self.headers.get('Origin')!=origin: return self.send_error(403)
+        if self.path.startswith('/api/projects'): return projects.post(self,data,lock,user)
         if self.path!='/api/scenes': return self.send_error(404)
         if self.headers.get('Content-Type')!='application/zip': return self.send_error(415)
         length=self.headers.get('Content-Length','')
@@ -73,7 +76,7 @@ class Studio(SimpleHTTPRequestHandler):
         key=uuid.uuid4().hex
         tmp=data/(key+'.part')
         try:
-            if sum(p.stat().st_size for p in data.glob('*.zip'))+int(length)>4800*MB or shutil.disk_usage(data).free<512*MB:
+            if projects.used_bytes(data)+int(length)>4800*MB or shutil.disk_usage(data).free<512*MB:
                 return self.send_error(507)
             self.connection.settimeout(60)
             with tmp.open('wb') as f:

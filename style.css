@@ -91,8 +91,7 @@ body.preview-expanded{overflow:hidden}
 .scene-vector legend{font-size:12px;color:#b2c0d3}
 .scene-objects{display:grid;gap:4px;max-height:200px;overflow:auto}
 .scene-object-row{text-align:left;padding:6px 9px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#scene-controls .check{gap:8px}
-#scene-controls select{width:auto}
+#scene-transform{width:auto}
 #scene-status{font-size:12px;margin:0;color:#aaf3d7;overflow-wrap:anywhere;position:sticky;bottom:0;background:#0c101b}
 #scene-status:empty{display:none}
 #scene-status[data-error=true]{color:#ffa5af}
@@ -135,7 +134,8 @@ body.preview-expanded{overflow:hidden}
 #scene-motion-panel .scene-section{padding:12px;background:#101827}
 #scene-key-list button{text-align:left}
 #scene-timeline{padding:9px 0}
-#scene-timeline h2{margin:0 0 8px;color:#b2c0d3;font-size:13px}
+.timeline-heading{justify-content:space-between;margin-bottom:8px}
+#scene-timeline h2{margin:0;color:#b2c0d3;font-size:13px}
 @media(max-width:380px){#scene-steps button{font-size:10px}.scene-step-panel{padding:10px}}
 
 #scene-navigation{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
@@ -166,27 +166,31 @@ body.preview-expanded{overflow:hidden}
 @media(max-width:740px){.audio-grid{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:540px){.workspace-switch{width:100%;font-size:14px;gap:3px}.workspace-switch button,.workspace-switch a{flex:1;padding:8px 4px;justify-content:center}}
 
-#project-hub{background:#101c29;border:1px solid #335459;border-radius:12px;padding:12px;min-width:0;overflow-wrap:anywhere}
-#project-picker,#project-session,#give-control{display:grid;gap:9px;min-width:0}
-#project-hub p{margin:0;font-size:12px;line-height:1.45}
-#project-hub p:empty{display:none}
-#project-hub button,#project-hub select{padding:7px 10px;font-size:13px}
-#project-hub button{flex-shrink:0}
-.project-row{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
-.project-row select{flex:1;min-width:0}
-#project-heading{font-size:16px;min-width:0}
-#project-info{color:#b2c0d3}
-#project-info::before{content:'';display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px;background:#90b4ff}
-[data-editing=true] #project-info::before{background:#98e9c2}
-#give-control{border:1px solid #507069;border-radius:8px;padding:10px;font-size:13px;background:#153334}
-#project-hub #project-status:not(:empty){margin-top:8px;color:#aaf3d7}
-#project-hub #project-status[data-error=true]{color:#ffb4ad}
+#scene-controls{font-size:13px;overflow-wrap:anywhere}
+#scene-controls button{padding:8px 10px;min-height:38px}
+#scene-controls .check{margin-left:auto}
+#project-picker{flex:1 1 220px;min-width:0;gap:6px;flex-wrap:nowrap}
+#project-list{flex:1;min-width:0;font-size:14px;text-overflow:ellipsis}
+#project-refresh{font-size:18px;line-height:1}
+#project-session{flex-basis:100%;min-width:0}
+#project-session details{border:0;padding:0;min-width:0;color:#b2c0d3}
+#project-info{align-content:center}
+#project-members{margin-top:5px;font-size:12px}
+#project-wait:empty,#project-status:empty{display:none}
+#give-control{flex-basis:100%;border:1px solid #507069;border-radius:8px;padding:8px;background:#153334}
+#project-status{font-size:12px;color:#aaf3d7}
+#project-status[data-error=true]{color:#ffb4ad}
+@media(max-width:540px){
+  #project-picker{flex-basis:100%}
+  #scene-controls{justify-content:space-between}
+  #project-list{font-size:16px}
+  #project-refresh{min-width:44px}
+}
 .scene-editor.shared .draft-only,.scene-editor.shared #shared-library{display:none}
 .scene-editor.viewing [inert]{opacity:.64}
 
 #live-mode{border:1px solid #66563c;background:#342d22;color:#ffd69d;border-radius:6px;padding:3px 7px;font-size:12px}
 #live-mode[data-live=true]{background:#153334;border-color:#416960;color:#aaf3d7}
-#project-members{color:#b2c0d3}
 #install-help{max-width:min(360px,calc(100vw - 32px));border-radius:16px;border:1px solid #3f526b;background:#111927;color:#e8eaf4;padding:24px}
 #install-help::backdrop{background:#050a13d9}
 #install-help h2{margin-top:12px;font-size:20px}
@@ -208,5 +212,5 @@ body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-i
   .scene-track{height:40px}
   .scene-track button{height:36px;min-height:36px}
   .scene-track .scene-key-marker{width:30px}
-  #scene-controls{justify-content:space-between}
+  #scene-controls button{min-height:44px}
 }

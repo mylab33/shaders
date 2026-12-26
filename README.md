@@ -82,10 +82,11 @@ The library accepts archives up to 193 MiB with a total limit of 4800 MiB.
 
 ### Live shared projects
 
-On the authenticated site, open Scenes → Share current draft to start an
-editable project. Copy link to invite other studio users, or use Refresh
-and Join. All authenticated users can view all projects. The local draft
-is kept separate and restored when you leave.
+In Scenes, use the Scene dropdown above the preview to open a shared
+scene or return to your local draft. The refresh button updates the list.
+Share draft creates a separate project visible to everyone in the studio.
+Use Copy link to invite other studio users. Open the editing status to see
+who is connected. Passenger view is beside the timeline.
 
 One browser tab edits at a time. Viewers can navigate the preview, play
 the timeline and request control. The editor can pass control after

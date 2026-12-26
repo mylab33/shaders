@@ -442,7 +442,7 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, ai, restore,
     // the preview rebuilds. Freeze editable fields to prevent lost edits.
     const locked = allowStepNavigation ? [...form.querySelectorAll('[data-scene-panel]'),$('scene-motion-panel'),$('scene-settings'),$('scene-objects')] : [panel];
     locked.forEach(element => { element.inert = true; });
-    controls.inert = true;
+    controls.inert = passenger.disabled = true;
     preview.setActive(false);
     report('');
     try { await action(); }
@@ -450,7 +450,7 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, ai, restore,
     finally {
       busy = false;
       locked.forEach(element => { element.inert = false; });
-      controls.inert = false;
+      controls.inert = passenger.disabled = false;
       setReadOnly(readOnly);
       if (viewMode.isFullscreen() && active) startPlayback(true);
       else preview.setActive(active && !playing);
@@ -949,6 +949,7 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, ai, restore,
       active = value;
       preview.setActive(value && !busy);
       if (!value) { pause(); return; }
+      collaboration?.refresh();
       if (!restored) void run(restoreDraft);
     },
     frame(delta) {

@@ -70,31 +70,6 @@
 <div class="toolbar nav-bottom"><button id="prev-step">Previous</button><button id="next-step">Next</button></div>
 <p id="ai-status" role="status"></p></section>
 <section class="editor scene-editor" id="scene-editor" hidden>
-<section id="project-hub" hidden aria-label="Shared projects">
-<div id="project-picker">
-<div class="project-row"><strong>Shared projects</strong><button type="button" id="project-refresh">Refresh</button></div>
-<div class="project-row"><select id="project-list" aria-label="Shared project"></select><button type="button" id="project-open" disabled>Join</button></div>
-<button type="button" class="scene-primary" id="project-create">Share current draft</button>
-<p class="scene-hint">Everyone in this studio can watch and request control. Your local draft stays separate.</p>
-</div>
-<div id="project-session" hidden>
-<div class="project-row"><strong id="project-heading"></strong><button type="button" id="project-copy">Copy link</button></div>
-<div class="project-row"><span id="live-mode">Connecting</span><p id="project-info"></p></div>
-<p id="project-members" aria-label="Participants"></p>
-<div id="give-control" hidden><span id="requester"></span>
-<div class="toolbar"><button type="button" id="project-grant" class="scene-primary">Pass control</button><button type="button" id="project-decline">Decline</button></div></div>
-<p id="project-wait"></p>
-<div class="toolbar">
-<button type="button" id="project-take" class="scene-primary">Take control</button>
-<button type="button" id="project-request">Request control</button>
-<button type="button" id="project-cancel">Cancel request</button>
-<button type="button" id="project-release">Release control</button>
-<button type="button" id="project-rescue">Download unsaved ZIP</button>
-<button type="button" id="project-leave">Leave</button>
-</div>
-</div>
-<p id="project-status" role="status"></p>
-</section>
 <nav id="scene-navigation" aria-label="Scene sections">
 <button type="button" data-section="settings" aria-current="step">1 · Scene settings</button>
 <button type="button" data-section="files">2 · Files</button>
@@ -335,15 +310,39 @@
 </div>
 </div>
 <div id="scene-controls" class="toolbar" hidden>
-<label class="check"><input id="scene-passenger" type="checkbox"> Passenger view</label>
+<div class="toolbar" id="project-picker" hidden>
+<label for="project-list">Scene</label>
+<select id="project-list"><option value="">Local draft</option></select>
+<button type="button" id="project-refresh" aria-label="Refresh scenes" title="Refresh scenes">↻</button>
+</div>
+<button type="button" id="project-create" hidden class="scene-primary" title="Share this draft with everyone in the studio">Share draft</button>
+<button type="button" id="project-copy" hidden>Copy link</button>
 <label class="check">Transform <select id="scene-transform">
 <option value="translate">Move</option><option value="rotate">Rotate</option><option value="scale">Scale</option>
 </select></label>
+<div id="project-session" class="toolbar" hidden>
+<span id="live-mode">Connecting</span>
+<details><summary id="project-info"></summary><div id="project-members" aria-label="Participants"></div></details>
+<span id="project-wait"></span>
+<button type="button" id="project-take" class="scene-primary">Take control</button>
+<button type="button" id="project-request">Request control</button>
+<button type="button" id="project-cancel">Cancel request</button>
+<button type="button" id="project-release">Release control</button>
+<button type="button" id="project-rescue">Download unsaved ZIP</button>
+<div id="give-control" class="toolbar" hidden><span id="requester"></span>
+<button type="button" id="project-grant" class="scene-primary">Pass control</button>
+<button type="button" id="project-decline">Decline</button>
+</div>
+</div>
+<span id="project-status" role="status"></span>
 </div>
 <canvas id="canvas" tabindex="0" aria-label="Interactive 3D preview" aria-describedby="fullscreen-help" aria-keyshortcuts="Enter Escape"></canvas>
 <div class="preview-foot" id="material-preview-foot"><span>Rotate: drag · zoom: wheel / pinch</span><span id="fullscreen-help">Fullscreen: double-click, double-tap or Enter</span></div>
 <section id="scene-timeline" hidden aria-label="Timeline">
+<div class="toolbar timeline-heading">
 <h2>Scene timeline</h2>
+<label class="check"><input id="scene-passenger" type="checkbox"> Passenger view</label>
+</div>
 <div class="scene-transport"><button id="scene-play" type="button">Play</button>
 <input id="scene-time" type="range" min="0" max="10" step=".01" value="0" aria-label="Timeline position">
 <output id="scene-time-value" for="scene-time"></output></div>

@@ -49,21 +49,30 @@ export function setupProjects({current, load, run, busy, setReadOnly, previewPos
     status.textContent=message;
     status.dataset.error=String(failed);
   }
+  const label=p=>p.title+' · '+p.author+' · v'+p.revision;
+  function selectCurrent() {
+    if (room) {
+      const option=Array.from(select.options).find(o=>o.value===room.id);
+      if (!option) select.add(new Option(label(room),room.id),1);
+      else if (option.text!==label(room)) option.text=label(room);
+    }
+    select.value=room?.id ?? '';
+  }
   function render() {
-    el('project-picker').hidden=!!room;
+    selectCurrent();
+    el('project-create').hidden=!!room;
+    el('project-copy').hidden=!room;
     el('project-session').hidden=!room;
     el('scene-editor').classList.toggle('shared',!!room);
     setReadOnly(!!room && (!live || !room.editing));
     if (!room) return;
-    el('project-heading').textContent=room.title;
-    el('live-mode').textContent=!navigator.onLine?'Offline':live?'Live':'Reconnecting…';
+    el('live-mode').textContent=!navigator.onLine?'Offline':!live?'Reconnecting…':pending?'Saving…':'Live';
     el('live-mode').dataset.live=String(live);
     el('project-members').textContent=(room.participants||[]).join(' · ');
-    el('project-info').textContent=(room.editing?'You are editing':room.editor?'Viewing · '+room.editor+' is editing':'Viewing · No editor')+
-      ' · '+room.viewers+' watching · v'+room.revision;
-    el('project-session').dataset.editing=String(room.editing);
+    el('project-info').textContent=(room.editing?'You are editing':room.editor?room.editor+' is editing':'No editor')+
+      ' · '+room.viewers+' watching';
     el('give-control').hidden=!room.editing || !room.requester;
-    el('requester').textContent=room.requester+' wants to edit.';
+    el('requester').textContent=room.requester ? room.requester+' wants to edit.' : '';
     el('project-release').hidden=!room.editing;
     el('project-take').hidden=!!room.editor || !!pending;
     el('project-request').hidden=room.editing || !room.editor || !!room.requester || !!pending;
@@ -71,16 +80,13 @@ export function setupProjects({current, load, run, busy, setReadOnly, previewPos
     el('project-rescue').hidden=!pending || !(error || !room.editing);
     el('project-wait').textContent=room.requested?'Waiting for the editor…':
       !room.editing && room.requester?'Someone else requested control.':'';
-    show(error || (!live?'Waiting for the live connection…':pending?'Saving changes…':room.editing?'All changes saved':'Following live changes'),!!error);
+    show(error,!!error);
   }
 
   async function refresh() {
     const list=await (await request()).json();
-    const previous=select.value;
-    select.replaceChildren(...list.map(p=>new Option(p.title+' · '+p.author+' · v'+p.revision,p.id)));
-    if (!list.length) select.add(new Option('No shared projects yet',''));
-    if (list.some(p=>p.id===previous)) select.value=previous;
-    el('project-open').disabled=!select.value;
+    select.replaceChildren(new Option('Local draft',''),...list.map(p=>new Option(label(p),p.id)));
+    selectCurrent();
   }
   async function upload(id,revision,known) {
     const {project,files}=current();
@@ -121,13 +127,43 @@ export function setupProjects({current, load, run, busy, setReadOnly, previewPos
     channel.open(base+'/'+room.id+'/live');
     render();
   }
-  async function join(id) {
-    if (!id || room) return;
-    show('Opening shared scene…');
-    const doc=await control(id,'sync');
-    const local=current();
-    await display(doc,true);
-    enter(doc,local);
+  async function switchScene(id) {
+    if (id===(room?.id ?? '')) return;
+    if (pending && room.editing) {
+      try { await flush(); }
+      catch (e) { if (id) throw e; }
+    }
+    if (pending && !confirm('Discard unsaved shared edits and switch scenes?')) return;
+
+    // Keep the current scene and connection intact until the destination loads.
+    const local=draft ?? current();
+    show('Opening scene…');
+    const next=id ? await control(id,'sync') : null;
+    if (next) {
+      try { await display(next,true); }
+      catch (e) {
+        await control(id,'leave',next.revision).catch(()=>{});
+        throw e;
+      }
+    } else await load(local.project,local.files,false);
+
+    if (room) {
+      const previous=room;
+      room=draft=null;
+      channel.close();
+      clearTimeout(wake);
+      clearTimeout(timer);
+      pending=0;
+      await control(previous.id,'leave',previous.revision).catch(()=>{});
+      error='';
+    }
+    if (next) enter(next,local);
+    else {
+      filesById={};
+      history.replaceState(null,'',location.pathname);
+      render();
+      show();
+    }
   }
   function change() {
     if (!room) return false;
@@ -182,32 +218,14 @@ export function setupProjects({current, load, run, busy, setReadOnly, previewPos
       render();
       if (pending && room.editing) await flush();
     } catch (e) {
+      if (before!==room || switching) return;
       error=e.message;
       render();
     } finally { syncing=false; }
   }
   async function act(action) {
     const id=room.id, target=room.ticket;
-    if (pending && room.editing) {
-      try { await flush(); }
-      catch (e) { if (action!=='leave') throw e; }
-    }
-    if (action==='leave') {
-      if (pending && !confirm('Discard unsaved shared edits and return to your original draft?')) return;
-      await control(id,'leave',room.revision).catch(()=>{});
-      await load(draft.project,draft.files,false);
-      room=draft=null;
-      channel.close();
-      clearTimeout(wake);
-      filesById={};
-      pending=0;
-      clearTimeout(timer);
-      history.replaceState(null,'',location.pathname);
-      render();
-      show('Back to your local draft.');
-      await refresh();
-      return;
-    }
+    if (pending && room.editing) await flush();
     const doc=await control(id,action,room.revision,target);
     if (doc.scene) await display(doc);
     room=doc;
@@ -225,16 +243,21 @@ export function setupProjects({current, load, run, busy, setReadOnly, previewPos
   el('project-create').onclick=task(async()=>{
     show('Sharing your draft…');
     enter(await upload('',0,{}));
-    await refresh();
   });
-  el('project-open').onclick=task(()=>join(select.value));
-  el('project-refresh').onclick=task(refresh);
+  select.onchange=task(async()=>{
+    try { await switchScene(select.value); }
+    finally { selectCurrent(); }
+  });
+  el('project-refresh').onclick=task(async()=>{
+    await refresh();
+    show(error,!!error);
+  });
   el('project-rescue').onclick=task(()=>exportScene(current().project,current().files));
   el('project-copy').onclick=async()=>{
     try { await navigator.clipboard.writeText(location.href); show('Link copied.'); }
     catch { prompt('Share this project link',location.href); }
   };
-  for (const action of ['request','take','grant','decline','release','cancel','leave']) {
+  for (const action of ['request','take','grant','decline','release','cancel']) {
     el('project-'+action).onclick=task(()=>act(action));
   }
   window.addEventListener('beforeunload',event=>{
@@ -244,10 +267,15 @@ export function setupProjects({current, load, run, busy, setReadOnly, previewPos
     if (room && !pending) fetch(base+'/'+room.id+'/control',{method:'POST',keepalive:true,
       headers:headers(room.revision,'application/json'),body:JSON.stringify({action:'leave'})}).catch(()=>{});
   });
-  el('project-hub').hidden=false;
-  refresh().catch(e=>show(e.message,true));
-  return {change, pose(id,transform) { if (room?.editing) channel.pose(id,transform); }, async restoreLink(){
-    const match=location.search.match(/^\?project=([a-f0-9]{32})$/);
-    if (match) await join(match[1]).catch(e=>show(e.message,true));
-  }};
+  el('project-picker').hidden=false;
+  render();
+  return {
+    change,
+    pose(id,transform) { if (room?.editing) channel.pose(id,transform); },
+    refresh() { refresh().catch(e=>show(e.message,true)); },
+    async restoreLink() {
+      const match=location.search.match(/^\?project=([a-f0-9]{32})$/);
+      if (match) await switchScene(match[1]).catch(e=>show(e.message,true));
+    }
+  };
 }

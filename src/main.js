@@ -1,3 +1,4 @@
+import {setupAudio} from './denoise.js';
 import {fragment, makeMaterial} from './shader-material.js';
 import {createFullscreenController, bindPreviewTaps} from './preview-fullscreen.js?v=tap1';
 import {temporalSettings,restoreTemporalSettings,advanceTime,temporalSample,temporalContract} from './temporal.js?v=speed1';
@@ -131,7 +132,9 @@ function updateSpeedLabel(){
  $('speed-value').textContent=settings.speed+'×';
 }
 document.addEventListener('visibilitychange',()=>{previous=performance.now();});
-let sceneEditor, editingScene=false;
+const account=document.documentElement.dataset.account;
+if(!account && 'serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(console.warn);
+let sceneEditor, editingScene=false, editingAudio=false;
 const fullscreen = createFullscreenController({
  canvas, container:$('preview'), document, orientation:screen.orientation,
  mobile:navigator.userAgentData?.mobile === true || window.matchMedia('(pointer: coarse)').matches,
@@ -155,6 +158,7 @@ document.addEventListener('keydown',event=>{
 });
 function frame(now){
  const dt=document.hidden?0:Math.max(0,(now-previous)/1000);previous=now;
+ if(editingAudio){requestAnimationFrame(frame);return;}
  if(!editingScene&&settings.speed>0){
   clock=advanceTime(clock,dt,settings);
   updateUniforms();
@@ -196,7 +200,7 @@ window.addEventListener('beforeinstallprompt',e=>{
  e.preventDefault();deferredInstall=e;$('install-app').hidden=false;
 });
 $('install-app').onclick=async()=>{if(!deferredInstall)return;await deferredInstall.prompt();deferredInstall=null;$('install-app').hidden=true;};
-if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(console.warn);
+
 
 function renderTexture(){
  if(mesh)scene.remove(mesh);
@@ -239,7 +243,7 @@ $('import-paste').onclick=async()=>{
 
 
 $('texture-editor').hidden=false;
-const dbPromise=new Promise((resolve,reject)=>{const r=indexedDB.open('shaderlab-sessions',1);r.onupgradeneeded=()=>r.result.createObjectStore('sessions',{keyPath:'id'});r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
+const dbPromise=new Promise((resolve,reject)=>{const r=indexedDB.open(account?'shaderlab-sessions-'+account:'shaderlab-sessions',1);r.onupgradeneeded=()=>r.result.createObjectStore('sessions',{keyPath:'id'});r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
 const draftId='material-draft-v1';
 let restoring=true,saving=false,saveAgain=false,saveTimer;
 const draftFields=['ai-prompt','refine-prompt','ai-effort'];
@@ -299,8 +303,8 @@ async function restoreDraft(){
  if(oldDraft)await saveDraft();
  if(warning)announce('Local draft could not be restored: '+warning,true);
 }
-document.addEventListener('input',e=>{if(!editingScene&&e.target.id!=='key-password')scheduleSave();});
-document.addEventListener('change',e=>{if(!editingScene&&!e.target.closest('#key-dialog'))scheduleSave();});
+document.addEventListener('input',e=>{if(!editingScene&&!editingAudio&&e.target.id!=='key-password')scheduleSave();});
+document.addEventListener('change',e=>{if(!editingScene&&!editingAudio&&!e.target.closest('#key-dialog'))scheduleSave();});
 document.addEventListener('click',e=>{if(e.target.closest('[data-step],#prev-step,#next-step,#undo-refine'))scheduleSave();});
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden&&saveTimer){clearTimeout(saveTimer);saveTimer=undefined;saveDraft();}
@@ -313,18 +317,23 @@ sceneEditor=initSceneEditor({
  save:record=>dbOp('readwrite',store=>store.put({...record,id:'scene-draft-v2'}))
 });
 
-function setWorkspace(value){
+setupAudio({attach:sceneEditor.attachVoice});
+function setWorkspace(workspace){
  cancelPreviewTap();
- editingScene=value;
- orbit.enabled=!editingScene;
+ editingScene=workspace==='scene';
+ editingAudio=workspace==='audio';
+ orbit.enabled=workspace==='material';
+ $('audio-editor').hidden=!editingAudio;
+ $('preview').hidden=editingAudio;
+ if(!editingAudio) for(const audio of $('audio-editor').querySelectorAll('audio'))audio.pause();
  sceneEditor.setActive(editingScene);
  sceneEditor.setFullscreen(editingScene && fullscreen.isActive());
  for(const id of ['scene-editor','scene-controls','scene-timeline'])$(id).hidden=!editingScene;
- for(const id of ['material-editor','material-preview-header','material-preview-foot'])$(id).hidden=editingScene;
- $('workspace-material').setAttribute('aria-pressed',String(!editingScene));
- $('workspace-scene').setAttribute('aria-pressed',String(editingScene));
- $('status').hidden=editingScene;
+ for(const id of ['material-editor','material-preview-header','material-preview-foot'])$(id).hidden=workspace!=='material';
+ for(const button of document.querySelectorAll('.workspace-switch button')) {
+   button.setAttribute('aria-pressed',String(button.id==='workspace-'+workspace));
+ }
+ $('status').hidden=workspace!=='material';
  $('canvas').setAttribute('aria-describedby',editingScene?'scene-controls':'fullscreen-help');
 }
-$('workspace-material').onclick=()=>setWorkspace(false);
-$('workspace-scene').onclick=()=>setWorkspace(true);
+for(const name of ['material','scene','audio']) $('workspace-'+name).onclick=()=>setWorkspace(name);

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head>
+<html lang="en" data-account=""><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0c101b">
 <title>ShaderLab · Material Studio</title>
@@ -17,6 +17,7 @@
 <nav class="workspace-switch" aria-label="Workspace">
 <button id="workspace-material" type="button" aria-pressed="true">Materials</button>
 <button id="workspace-scene" type="button" aria-pressed="false">Scenes</button>
+<button id="workspace-audio" type="button" aria-pressed="false">Audio</button>
 <a href="./gallery/" target="_blank" rel="noopener">Gallery</a>
 </nav><div class="grow"></div><span id="status" role="status">Initializing…</span>
 <button id="install-app" hidden>Install</button></header>
@@ -82,8 +83,16 @@
 </div>
 <button id="scene-global-sound-remove" type="button" hidden>Remove global sound</button>
 </fieldset>
-<p class="scene-hint">Changes are saved automatically.</p>
+<p class="scene-hint">Draft saved locally.</p>
 </form>
+<fieldset id="shared-library" class="scene-section" hidden>
+<legend>Shared library</legend>
+<p class="scene-hint">Everyone in this studio can open published scenes, including their sounds and assets. Each publication creates a new copy.</p>
+<button type="button" class="scene-primary" id="publish-version">Publish snapshot</button>
+<label>Snapshots<select id="versions"><option>Refresh to load scenes</option></select></label>
+<div class="toolbar"><button type="button" id="load-version" disabled>Open copy</button>
+<button type="button" id="refresh-library">Refresh</button></div>
+</fieldset>
 <button id="scene-new" type="button">New scene</button>
 <button type="button" data-file-input="scene-project-import">Open editable scene ZIP…</button>
 <input id="scene-project-import" type="file" hidden></section>
@@ -95,6 +104,7 @@
 <button type="button" data-file-input="scene-import-shader">Import shader…</button>
 <input id="scene-import-shader" type="file" hidden>
 <button type="button" id="browse-shaders">Browse shaders…</button>
+<button id="workspace-audio" type="button" aria-pressed="false">Audio</button>
 <a href="./gallery/" target="_blank" rel="noopener">Open public gallery ↗</a>
 <dialog id="shader-picker" aria-label="Shader gallery">
 <form method="dialog"><button>Close</button></form>
@@ -257,6 +267,31 @@
 <button id="scene-export" type="button">Save editable scene ZIP</button>
 </section>
 <p id="scene-status" role="status"></p>
+</section>
+<section id="audio-editor" aria-labelledby="audio-title" hidden>
+<h1 id="audio-title">Voice cleanup</h1>
+<p>Reduce background noise in speech with RNNoise. Processing stays in your browser.</p>
+<div class="audio-grid">
+<section class="audio-track">
+<h2>Original</h2>
+<button type="button" data-file-input="voice-file">Choose audio file…</button>
+<input type="file" id="voice-file" accept="audio/*" hidden>
+<p id="voice-name">Up to 5 minutes · 32 MB</p>
+<audio id="voice-before" aria-label="Original recording" controls></audio>
+<button type="button" class="scene-primary" id="voice-process" disabled>Reduce noise</button>
+</section>
+<section class="audio-track">
+<h2>Clean voice</h2>
+<p id="voice-empty">Choose a recording and reduce noise to compare both versions.</p>
+<div id="voice-result" hidden>
+<p>WAV · 48 kHz · Mono</p>
+<audio id="voice-after" aria-label="Clean recording" controls></audio>
+<div class="toolbar"><button type="button" id="voice-download">Download WAV</button>
+<button type="button" id="voice-attach">Use in scene</button></div>
+</div>
+</section>
+</div>
+<p id="voice-status" role="status"></p>
 </section>
 <section class="preview" id="preview">
 <div class="preview-header" id="material-preview-header">

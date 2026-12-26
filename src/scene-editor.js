@@ -1,3 +1,4 @@
+import {setupLibrary} from './library.js';
 import {loadCatalog, loadSource} from './shader-catalog.js?v=fresh1';
 import {convertShader} from './import-shader.js';
 import {restoreTemporalSettings} from './temporal.js?v=speed1';
@@ -592,13 +593,14 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, ai, restore,
     await saveQueue;
     report(asset.name + ' added to the scene.');
   });
-  bindUpload('scene-global-sound-import', async file => {
+  async function attachGlobal(file) {
     const asset = {id:crypto.randomUUID(), name:file.name.slice(0,180), type:'audio'};
     const settings = readSceneSettings();
     const globalSound = {...(settings.globalSound ?? {volume:1,loop:true}), asset:asset.id};
     await applySceneSettings({...settings,globalSound}, new Map(files).set(asset.id,file), [...project.assets,asset]);
     report('Global sound attached.');
-  });
+  }
+  bindUpload('scene-global-sound-import', attachGlobal);
   $('scene-global-sound-remove').onclick = () => run(async () => {
     await applySceneSettings({...readSceneSettings(),globalSound:undefined});
     report('Global sound removed.');
@@ -627,6 +629,11 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, ai, restore,
     return !hasDraft || confirm('Replace the current draft? Save an editable scene ZIP first to keep a copy.');
   }
 
+  if (document.documentElement.dataset.account) {
+    $('shared-library').hidden=false;
+    const refreshLibrary = setupLibrary({run, current:()=>({project,files}), replace, confirmReplaceDraft, report});
+    refreshLibrary().catch(reportError);
+  }
   $('scene-new').onclick = () => {
     if (!confirmReplaceDraft()) return;
     void run(() => replace(newScene(), new Map()));
@@ -872,8 +879,29 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, ai, restore,
     report('');
   };
 
+  async function restoreDraft() {
+    if (restored) return;
+    const draft = await restore();
+    if (draft) await replace(draft.project, draft.files, false);
+    restored = true;
+  }
+
   sync();
   return {
+    async attachVoice(file) {
+      if (busy) throw Error('Scene is busy. Please try again.');
+      let failure;
+      await run(async () => {
+        try {
+          await restoreDraft();
+          if (!confirm('Use this recording as the global sound for “'+project.title+'”? Any existing global track will be replaced.')) return;
+          await attachGlobal(file);
+          await saveQueue;
+        } catch (error) { failure = error; }
+      });
+      if (failure) throw failure;
+      return files.get(project.globalSound?.asset) === file ? project.title : null;
+    },
     scene:preview.scene, camera:preview.camera,
     setFullscreen(value) { viewMode.setFullscreen(value); },
     preparePlayback,
@@ -883,13 +911,7 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, ai, restore,
       active = value;
       preview.setActive(value && !busy);
       if (!value) { pause(); return; }
-      if (!restored) {
-        restored = true;
-        void run(async () => {
-          const draft = await restore();
-          if (draft) await replace(draft.project, draft.files, false);
-        });
-      }
+      if (!restored) void run(restoreDraft);
     },
     frame(delta) {
       if (playing) {

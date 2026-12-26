@@ -1,6 +1,6 @@
 # ShaderLab Alphabet Studio
 
-Frontend-only editor to create artistic 2D/3D alphabets for Voxen / Meta Quest 3.
+Browser editor to create artistic 2D/3D alphabets for Voxen / Meta Quest 3.
 
 Live: https://mylab33.github.io/shaders/
 
@@ -60,6 +60,25 @@ end limit is encoded as null, and audio always ends when its file finishes.
 Text entrance scales from 60% to its authored scale. Shape dimensions,
 local animation, and keyframes are part of the v2 scene schema. The runtime currently
 ships in ShaderLab's browser preview.
+
+## Audio and shared scenes
+
+Audio cleans speech locally using @jitsi/rnnoise-wasm 0.2.1 (licenses in
+src/rnnoise). Compare recordings, download a WAV or attach it to the current
+scene. Files are limited to 32 MB and five minutes.
+
+Static hosting keeps drafts in IndexedDB. In the authenticated studio,
+Scenes → Scene settings → Shared library publishes immutable snapshots
+including audio and other referenced assets. All studio users can open a
+copy. Refresh to see new snapshots. Local drafts are scoped to the account.
+
+The default Docker target serves the static site. Build the shared studio
+with `docker build --target studio -t shaderlab-studio .`. CI publishes
+`ghcr.io/mylab33/shaders:studio-<full commit SHA>`. Set STUDIO_ORIGIN to
+the exact browser origin, mount writable storage at /data, and run an
+authenticating proxy in the same pod. The server listens on 127.0.0.1:8080
+and trusts X-Forwarded-User from that proxy. Keep the 5 GiB volume backed up.
+The library accepts archives up to 193 MiB with a total limit of 4800 MiB.
 
 ## Develop and test
 

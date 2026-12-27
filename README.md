@@ -63,20 +63,26 @@ ships in ShaderLab's browser preview.
 
 ## Audio and shared scenes
 
-Choose a PCM or floating-point WAV in **Audio**. **Split sounds** detects quiet
-gaps automatically in the browser. Tap the waveform or use the sound list
-to preview a clip, download its WAV or use it as the global scene sound.
-**Download all (.zip)** saves numbered WAVs with the original samples, channels
-and sample rate. Source metadata and cue points are excluded.
+In **Audio**, select an MP4 video (up to 256 MB) or audio file (up to
+32 MB), then press **Split sounds**. The browser decodes the audio track,
+converts it to 48 kHz mono WAV, reduces noise with RNNoise and detects
+quiet gaps in the cleaned recording. Files stay local. The limit is five
+minutes and the browser must support the audio codec of the selected file.
+
+Tap the waveform or use the sound list to preview a clip, download its WAV
+or use it as the global scene sound. **Download all (.zip)** saves numbered
+WAVs. **Full recording** offers both the converted and cleaned WAV.
+
+Noise reduction is tuned for speech and can suppress sound effects.
+Uncheck **Reduce noise before splitting** to skip it. With this option off,
+PCM and floating-point WAVs retain their original samples, channels and
+sample rate. Source metadata and cue points are excluded from clips.
+RNNoise uses @jitsi/rnnoise-wasm 0.2.1 (licenses in src/rnnoise).
 
 Raise the silence threshold to ignore noise or lower it to catch quieter
 sounds. The minimum pause starts at 160 ms. Shorten it to split closer
 sounds or lengthen it to keep a phrase together. Sounds that overlap
 without a quiet gap stay together.
-
-**Voice cleanup** processes the original recording separately using @jitsi/rnnoise-wasm 0.2.1 (licenses in
-src/rnnoise). Compare recordings, download a WAV or attach it to the current
-scene. Files are limited to 32 MB and five minutes.
 
 Static hosting keeps drafts in IndexedDB. In the authenticated studio,
 Scenes → Scene settings → Shared library publishes immutable snapshots

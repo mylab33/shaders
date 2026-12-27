@@ -89,25 +89,19 @@ export function setupSounds({preview, run, attach}) {
     report('');
   });
 
-  return async file => {
+  function clear() {
     wav = clips = selected = null;
     preview('split-player', null);
     list.replaceChildren();
-    el('controls').hidden = el('zip').disabled = true;
-    const status = el('status');
-    status.dataset.error = 'false';
-    status.textContent = 'Choose a WAV to detect individual sounds automatically.';
-    if (!file || !(/\.wav$/i.test(file.name) || /^(audio\/(x-)?wav(e)?|audio\/vnd.wave)$/i.test(file.type))) return;
-    status.textContent = 'Detecting sounds…';
-    try {
-      if (file.size > 32*1024*1024) throw Error('Choose a clip under 32 MB.');
-      base = file.name.replace(/\.wav$/i, '').replace(/[\\/:*?"<>|]/g, '_').slice(0, 100) || 'sound';
-      wav = analyzeWav(await file.arrayBuffer());
-      reset();
-      el('controls').hidden = false;
-    } catch (error) {
-      status.dataset.error = 'true';
-      status.textContent = error.message;
-    }
-  };
+    el('results').hidden = true;
+    el('zip').disabled = true;
+  }
+
+  function load(bytes, name) {
+    base = name;
+    wav = analyzeWav(bytes);
+    reset();
+    el('results').hidden = false;
+  }
+  return {clear, load};
 }

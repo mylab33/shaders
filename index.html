@@ -278,24 +278,31 @@
 </section>
 <section id="audio-editor" aria-labelledby="audio-title" hidden>
 <h1 id="audio-title">Audio</h1>
-<p>Split a WAV at quiet gaps or clean up a voice recording. All processing stays in your browser.</p>
+<p>Extract sounds from an MP4 or audio file. Processing stays in your browser.</p>
 <section class="audio-track audio-source">
 <div class="toolbar">
-<button type="button" class="scene-primary" data-file-input="voice-file">Choose audio file…</button>
-<input type="file" id="voice-file" accept="audio/*,.wav" hidden>
-<p id="voice-name">Up to 5 minutes · 32 MB</p>
+<button type="button" data-file-input="voice-file">Choose MP4 or audio…</button>
+<input type="file" id="voice-file" accept="video/mp4,.mp4,audio/*,.wav" hidden>
+<p id="voice-name">Choose a file to start.</p>
 </div>
-<audio id="voice-before" aria-label="Original recording" controls></audio>
+<small>Up to 5 minutes · MP4 up to 256 MB · Audio up to 32 MB</small>
+<audio id="voice-before" aria-label="Original recording" controls hidden></audio>
+<div class="toolbar">
+<label class="check"><input type="checkbox" id="voice-reduce" checked> Reduce noise before splitting</label>
+<span class="grow"></span>
+<button type="button" id="voice-process" class="scene-primary" disabled>Split sounds</button>
+</div>
+<p id="voice-steps">Convert to WAV → Reduce noise → Detect individual sounds</p>
 </section>
 <p id="voice-status" role="status"></p>
-<section class="audio-track" aria-labelledby="split-title">
+<section id="split-results" class="audio-track" aria-labelledby="split-title" hidden>
 <div class="toolbar">
-<h2 id="split-title">Split sounds</h2>
+<h2 id="split-title">Detected sounds</h2>
 <span class="grow"></span>
 <button type="button" id="split-zip" class="scene-primary" disabled>Download all (.zip)</button>
 </div>
-<p id="split-status" role="status">Choose a WAV to detect individual sounds automatically.</p>
-<div id="split-controls" hidden>
+<p id="split-status" role="status"></p>
+<div id="split-controls">
 <canvas id="split-wave" width="1600" height="180" aria-hidden="true"></canvas>
 <div class="split-settings">
 <label>Silence threshold <output id="split-db" for="split-threshold"></output>
@@ -321,16 +328,15 @@
 </div>
 </div>
 </section>
-<section class="audio-track">
+<section class="audio-track" id="voice-tracks" hidden>
 <div class="toolbar">
-<h2>Voice cleanup</h2><span class="grow"></span>
-<button type="button" id="voice-process" disabled>Reduce noise</button>
+<h2>Full recording</h2><span class="grow"></span>
+<button type="button" id="voice-converted">Download converted WAV</button>
 </div>
-<p id="voice-empty">Reduce background noise in speech with RNNoise and compare with the original.</p>
 <div id="voice-result" hidden>
-<p>Clean voice · WAV · 48 kHz · Mono</p>
+<p>Noise reduced · WAV · 48 kHz · Mono</p>
 <audio id="voice-after" aria-label="Clean recording" controls></audio>
-<div class="toolbar"><button type="button" id="voice-download">Download WAV</button>
+<div class="toolbar"><button type="button" id="voice-download">Download cleaned WAV</button>
 <button type="button" id="voice-attach">Use in scene</button></div>
 </div>
 </section>

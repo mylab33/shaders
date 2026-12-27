@@ -156,14 +156,32 @@ body.preview-expanded{overflow:hidden}
 #audio-editor{grid-column:1/-1;width:min(100%,1000px);padding:clamp(16px,4vw,48px);margin:0 auto}
 #audio-editor h1{font-size:clamp(22px,3vw,30px);margin:0 0 8px}
 #audio-editor p{color:#b2c0d3;font-size:14px;line-height:1.55;margin:0;overflow-wrap:anywhere}
-.audio-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin:26px 0 16px}
-.audio-track{display:grid;align-content:start;gap:16px;background:#101827;border:1px solid #34445a;border-radius:12px;padding:clamp(16px,2.4vw,26px);min-width:0}
+.audio-track{display:grid;align-content:start;gap:14px;background:#101827;border:1px solid #34445a;border-radius:12px;padding:clamp(14px,2.4vw,24px);min-width:0;margin-top:16px}
 .audio-track h2{color:#9ce7e1;margin:0}
+.audio-track>*{min-width:0}
 #audio-editor audio{display:block;width:100%;min-width:0}
-#voice-result{display:grid;gap:16px;min-width:0}
-#audio-editor #voice-status{color:#aaf3d7}
-#audio-editor #voice-status[data-error=true]{color:#ffa5af}
-@media(max-width:740px){.audio-grid{grid-template-columns:minmax(0,1fr)}}
+#voice-result,#split-controls,#split-selection{display:grid;gap:14px;min-width:0}
+#audio-editor #voice-status:not([data-error=true]){color:#aaf3d7}
+#voice-status:not(:empty){margin-top:12px}
+#audio-editor [data-error=true]{color:#ffa5af}
+#split-wave{width:100%;height:100px;border-radius:8px;background:#0a101d;cursor:pointer}
+.split-settings{display:grid;grid-template-columns:1fr 1fr auto;align-items:center;gap:18px}
+.split-settings label{grid-template-columns:1fr auto;font-size:14px}
+.split-settings input{grid-column:1/-1;margin:0}
+.split-settings output{color:#9ce7e1;font-variant-numeric:tabular-nums}
+#split-controls small{color:#a3b4cc}
+#split-selection .toolbar{display:grid;grid-template-columns:auto minmax(0,1fr) auto 1fr auto auto}
+.split-preview{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;font-variant-numeric:tabular-nums}
+#split-list{font-size:14px;font-variant-numeric:tabular-nums}
+@media(max-width:740px){
+  .split-settings{grid-template-columns:1fr auto;gap:14px}
+  .split-settings label{grid-column:1/-1}
+  .split-settings button{justify-self:start}
+  #split-selection .toolbar{grid-template-columns:auto minmax(0,1fr) minmax(0,1fr) auto;font-size:14px}
+  #split-list{grid-column:span 2}
+  #split-selection .grow{display:none}
+  #split-save,#split-attach{grid-column:span 2}
+}
 @media(max-width:540px){.workspace-switch{width:100%;font-size:14px;gap:3px}.workspace-switch button,.workspace-switch a{flex:1;padding:8px 4px;justify-content:center}}
 
 #scene-controls{font-size:13px;overflow-wrap:anywhere}

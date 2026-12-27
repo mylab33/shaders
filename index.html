@@ -277,29 +277,63 @@
 <p id="scene-status" role="status"></p>
 </section>
 <section id="audio-editor" aria-labelledby="audio-title" hidden>
-<h1 id="audio-title">Voice cleanup</h1>
-<p>Reduce background noise in speech with RNNoise. Processing stays in your browser.</p>
-<div class="audio-grid">
-<section class="audio-track">
-<h2>Original</h2>
-<button type="button" data-file-input="voice-file">Choose audio file…</button>
-<input type="file" id="voice-file" accept="audio/*" hidden>
+<h1 id="audio-title">Audio</h1>
+<p>Split a WAV at quiet gaps or clean up a voice recording. All processing stays in your browser.</p>
+<section class="audio-track audio-source">
+<div class="toolbar">
+<button type="button" class="scene-primary" data-file-input="voice-file">Choose audio file…</button>
+<input type="file" id="voice-file" accept="audio/*,.wav" hidden>
 <p id="voice-name">Up to 5 minutes · 32 MB</p>
+</div>
 <audio id="voice-before" aria-label="Original recording" controls></audio>
-<button type="button" class="scene-primary" id="voice-process" disabled>Reduce noise</button>
+</section>
+<p id="voice-status" role="status"></p>
+<section class="audio-track" aria-labelledby="split-title">
+<div class="toolbar">
+<h2 id="split-title">Split sounds</h2>
+<span class="grow"></span>
+<button type="button" id="split-zip" class="scene-primary" disabled>Download all (.zip)</button>
+</div>
+<p id="split-status" role="status">Choose a WAV to detect individual sounds automatically.</p>
+<div id="split-controls" hidden>
+<canvas id="split-wave" width="1600" height="180" aria-hidden="true"></canvas>
+<div class="split-settings">
+<label>Silence threshold <output id="split-db" for="split-threshold"></output>
+<input id="split-threshold" type="range" min="-90" max="0" step="1"></label>
+<label>Minimum pause <output id="split-ms" for="split-gap"></output>
+<input id="split-gap" type="range" min="30" max="1000" step="10" value="160"></label>
+<button type="button" id="split-reset">Reset</button>
+</div>
+<small>Raise the threshold to ignore background noise. Shorten the pause to separate close sounds.</small>
+<div id="split-selection" hidden>
+<div class="toolbar">
+<button id="split-prev" type="button" aria-label="Previous sound">←</button>
+<select id="split-list" aria-label="Detected sound"></select>
+<button id="split-next" type="button" aria-label="Next sound">→</button>
+<span class="grow"></span>
+<button type="button" id="split-save">Download WAV</button>
+<button type="button" id="split-attach">Use in scene</button>
+</div>
+<div class="split-preview">
+<audio id="split-player" aria-label="Selected sound" controls></audio>
+<small id="split-duration"></small>
+</div>
+</div>
+</div>
 </section>
 <section class="audio-track">
-<h2>Clean voice</h2>
-<p id="voice-empty">Choose a recording and reduce noise to compare both versions.</p>
+<div class="toolbar">
+<h2>Voice cleanup</h2><span class="grow"></span>
+<button type="button" id="voice-process" disabled>Reduce noise</button>
+</div>
+<p id="voice-empty">Reduce background noise in speech with RNNoise and compare with the original.</p>
 <div id="voice-result" hidden>
-<p>WAV · 48 kHz · Mono</p>
+<p>Clean voice · WAV · 48 kHz · Mono</p>
 <audio id="voice-after" aria-label="Clean recording" controls></audio>
 <div class="toolbar"><button type="button" id="voice-download">Download WAV</button>
 <button type="button" id="voice-attach">Use in scene</button></div>
 </div>
 </section>
-</div>
-<p id="voice-status" role="status"></p>
 </section>
 <section class="preview" id="preview">
 <div class="preview-header" id="material-preview-header">

@@ -1,3 +1,4 @@
+import {setupSounds} from './sound-editor.js';
 import createModule from './rnnoise/rnnoise.js';
 import {download} from './package.js?v=import-formats1';
 
@@ -48,44 +49,49 @@ export function setupAudio({attach}) {
     const panel=el('audio-editor');
     panel.inert=true;
     status.dataset.error='false';
-    try { await action(); }
+    try { await action(report); }
     catch (error) { status.dataset.error='true'; report(error.message); }
     finally { panel.inert=false; }
   }
-  for(const [a,b] of [['voice-before','voice-after'],['voice-after','voice-before']]) {
-    el(a).onplay=()=>el(b).pause();
+  const players=el('audio-editor').querySelectorAll('audio');
+  for(const player of players) {
+    player.onplay=()=>{ for(const other of players) if(other!==player) other.pause(); };
   }
   let result;
   const preview=(id,file)=>{
     const player=el(id);
     if(player.src) URL.revokeObjectURL(player.src);
-    player.src=URL.createObjectURL(file);
-  };
-  el('voice-file').onchange=()=>{
-    report('');
-    result=undefined;
-    for(const id of ['voice-before','voice-after']) {
-      const player=el(id);
-      if(player.src) URL.revokeObjectURL(player.src);
+    if(file) player.src=URL.createObjectURL(file);
+    else {
       player.removeAttribute('src');
       player.load();
     }
+  };
+  const useInScene=file=>run(async()=>{
+    const title=await attach(file);
+    if(title!==null) report('Added to “'+title+'”. Open Scenes to preview your draft.');
+  });
+  const loadSounds=setupSounds({preview,run,attach:useInScene});
+  el('voice-file').onchange=()=>run(async()=>{
+    report('');
+    result=undefined;
+    preview('voice-after',null);
     el('voice-result').hidden=true;
+    el('voice-empty').hidden=false;
     const file=el('voice-file').files[0];
     el('voice-process').disabled=!file;
     el('voice-name').textContent=file?.name || 'Up to 5 minutes · 32 MB';
-    if(file) preview('voice-before',file);
-  };
+    preview('voice-before',file);
+    await loadSounds(file);
+  });
   el('voice-process').onclick=()=>run(async()=>{
     report('Reading audio…');
     result=await clean(el('voice-file').files[0],report);
     preview('voice-after',result);
+    el('voice-empty').hidden=true;
     el('voice-result').hidden=false;
     report('Ready · 48 kHz mono');
   });
   el('voice-download').onclick=()=>download(result,result.name);
-  el('voice-attach').onclick=()=>run(async()=>{
-    const title=await attach(result);
-    if(title!==null) report('Added to “'+title+'”. Open Scenes to preview your draft.');
-  });
+  el('voice-attach').onclick=()=>useInScene(result);
 }

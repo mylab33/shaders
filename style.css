@@ -255,3 +255,4 @@ body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-i
 #photo-adjust label{width:100px}
 #photo-adjust .toolbar{margin-top:10px;align-items:end}
 @media(max-width:800px){#fonts-editor{grid-template-columns:minmax(0,1fr)}.workspace-switch{flex-wrap:wrap}}
+.scene-morph-band{position:absolute;bottom:1px;height:4px;border-radius:2px;background:linear-gradient(90deg,#61e2ca,#ffbc76);pointer-events:none}

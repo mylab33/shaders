@@ -1,3 +1,4 @@
+import {morphable} from './scene-morph.js';
 import {validEffect} from './scene-effects.js';
 import JSZip from 'jszip';
 import {download, readZip} from './package.js?v=import-formats1';
@@ -182,6 +183,22 @@ export function validateScene(scene) {
     }
     return object;
   });
+  const byId = new Map(objects.map(o => [o.id,o]));
+  const paired = new Set();
+  for (const item of scene.objects) {
+    if (item.morph === undefined) continue;
+    const source = byId.get(item.id), target = byId.get(item.morph?.target);
+    if (!morphable(source) || !morphable(target) || source === target || paired.has(source) || paired.has(target))
+      throw Error('A morph needs two separate shapes without text, effects or another morph. Remove the morph first.');
+    const {start,end,easing} = item.morph;
+    if (!Number.isFinite(start) || !Number.isFinite(end) || start >= end ||
+        start < source.start || start > (source.end ?? duration) ||
+        end < target.start || end > (target.end ?? duration) || !['linear','ease'].includes(easing))
+      throw Error('Start the morph during the first shape’s cue and finish later during the target’s cue.');
+    source.morph = {target:target.id,start,end,easing};
+    paired.add(source);
+    paired.add(target);
+  }
   return {...newScene(), title:string(scene.title, 100), duration, assets, objects,
     ...(scene.globalSound !== undefined ? {globalSound:validateSound(scene.globalSound, 'global audio')} : {})};
 }

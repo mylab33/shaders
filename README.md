@@ -79,6 +79,24 @@ Text entrance scales from 60% to its authored scale. Shape dimensions,
 local animation, and keyframes are part of the v2 scene schema. The runtime currently
 ships in ShaderLab's browser preview.
 
+### Shape morphs
+
+In **Scenes → Objects**, add two **Solid shape** objects. Set their dimensions,
+positions and colors, then select the starting object. Under **Motion → Shape
+morph**, choose the destination, set the start and end in scene seconds and
+choose Linear or Ease in/out. **Create morph** previews the midpoint. Scrub
+the timeline to inspect the transition or return to 0 s in the paused editor
+to move either endpoint. **Remove morph** keeps both objects.
+
+During playback one solid volume replaces the pair, including wireframe guides.
+It follows the first object's motion until the transition and the second
+object's motion afterwards. Its lifetime runs from the first cue's start to
+the second cue's end. Audio cues remain independent. Each box or cylinder
+can belong to one pair. Text, particle effects and imported models are excluded.
+Scene ZIP preserves the editable pair. GLB exports animated mesh weights and
+uses the optional KHR_animation_pointer extension for color changes. Players
+without that extension keep the starting color.
+
 ## Audio and shared scenes
 
 In **Audio**, select an MP4 video (up to 256 MB) or audio file (up to

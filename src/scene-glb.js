@@ -1,3 +1,4 @@
+import {morphMesh,sampleMorph} from './scene-morph.js';
 import {particleExtension,smokeAtlasURL} from './scene-effects.js';
 import {extensionName} from './procedural-material.js';
 import * as THREE from 'three';
@@ -93,6 +94,56 @@ function addImportedMotion(source,clone,clip,start,duration,tracks) {
   }
 }
 
+function addMorph(scene,source,target,duration,tracks,colors) {
+  const root = new THREE.Group(), local = new THREE.Group(), mesh = morphMesh(source,target);
+  root.name = source.name;
+  scene.add(root);
+  root.add(local);
+  local.add(mesh);
+  const {start,end} = source.morph;
+  const samples = new Set([...sampleTimes(duration,source),...sampleTimes(duration,target),start,end]);
+  const count = Math.max(12,Math.ceil((end-start)*30));
+  for (let i=1;i<count;i++) samples.add(start+(end-start)*i/count);
+  // Merge overlapping sampling grids at glTF timestamp precision.
+  const times = [...samples].sort((a,b)=>a-b).filter((t,i,all) =>
+    !i || Math.fround(t) !== Math.fround(all[i-1]));
+  const transforms = [root,local].flatMap(node => ['position','quaternion','scale'].map(property =>
+    ({node,property,values:[]})));
+  const weights = [], rgba = [];
+  for (const time of times) {
+    sampleMorph(root,local,mesh,source,target,time);
+    if (time < source.start || time > (target.end ?? duration)) root.scale.setScalar(0);
+    for (const {node,property,values} of transforms) node[property].toArray(values,values.length);
+    weights.push(mesh.morphTargetInfluences[0]);
+    rgba.push(...mesh.material.color.toArray(),1);
+  }
+  for (const {node,property,values} of transforms) {
+    const Type = property==='quaternion' ? THREE.QuaternionKeyframeTrack : THREE.VectorKeyframeTrack;
+    tracks.push(new Type(node.uuid+'.'+property,times,values));
+  }
+  tracks.push(new THREE.NumberKeyframeTrack(mesh.uuid+'.morphTargetInfluences',times,weights));
+  sampleMorph(root,local,mesh,source,target,0);
+  if (source.color !== target.color) colors.set(mesh.material,{times,rgba});
+}
+
+// Core glTF carries the shape weights. Color animation is optional for players.
+function writeMorphColors(writer,colors) {
+  for (const [material,{times,rgba}] of colors) {
+    const animation = writer.json.animations[0];
+    const index = writer.cache.materials.get(material);
+    const sampler = animation.samplers.push({
+      input:writer.processAccessor(new THREE.Float32BufferAttribute(times,1)),
+      output:writer.processAccessor(new THREE.Float32BufferAttribute(rgba,4)),
+      interpolation:'LINEAR'
+    })-1;
+    const pbr = writer.json.materials[index].pbrMetallicRoughness;
+    pbr.baseColorFactor ??= [1,1,1,1];
+    const pointer = '/materials/'+index+'/pbrMetallicRoughness/baseColorFactor';
+    animation.channels.push({sampler,target:{path:'pointer',extensions:{KHR_animation_pointer:{pointer}}}});
+    writer.extensionsUsed.KHR_animation_pointer = true;
+  }
+}
+
 export async function buildSceneGLB(project, entries) {
   const scene = new THREE.Scene();
   scene.name = project.title;
@@ -100,6 +151,8 @@ export async function buildSceneGLB(project, entries) {
   camera.name = 'Passenger';
   camera.position.fromArray(project.viewer);
   scene.add(camera);
+  const colors = new Map();
+  const targets = new Set(project.objects.map(o => o.morph?.target));
   const tracks = [], fallbacks = new Map();
   const fallback = material => {
     if (!material.isShaderMaterial) return material;
@@ -115,6 +168,11 @@ export async function buildSceneGLB(project, entries) {
   };
   try {
     for (const object of project.objects) {
+      if (targets.has(object.id)) continue;
+      if (object.morph) {
+        addMorph(scene,object,entries.get(object.morph.target).object,project.duration,tracks,colors);
+        continue;
+      }
       const entry = entries.get(object.id);
       const source = object.type === 'model' ? entry.local.children[0] : entry.text ?? (object.solid ? entry.shape : undefined);
       if (!source && !entry.effectNode) continue;
@@ -145,6 +203,7 @@ export async function buildSceneGLB(project, entries) {
     const exporter = new GLTFExporter();
     let atlasImage;
     exporter.register(writer => ({
+      afterParse() { writeMorphColors(writer,colors); },
       writeNode(node,definition) {
         const e=node.userData.gltfExtensions?.[particleExtension];
         if (!e) return;

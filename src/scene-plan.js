@@ -1,4 +1,4 @@
-import {newScene,newObject,validateScene} from './scene-project.js?v=motion-scale1';
+import {newScene,newObject,validateScene} from './scene-project.js?v=morph1';
 import {defaultEffect} from './scene-effects.js';
 
 export function sceneContext(project, create) {

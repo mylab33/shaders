@@ -1,13 +1,14 @@
-import {setupProjects} from './projects.js';
-import {sceneContext, proposeScene} from './scene-plan.js';
+import {morphable} from './scene-morph.js';
+import {setupProjects} from './projects.js?v=morph1';
+import {sceneContext, proposeScene} from './scene-plan.js?v=morph1';
 import {loadCatalog, loadSource} from './shader-catalog.js?v=fresh1';
 import {convertShader} from './import-shader.js';
 import {restoreTemporalSettings} from './temporal.js?v=speed1';
 import {defaultEffect} from './scene-effects.js';
 import {DEFAULT_SETTINGS} from './format.js?v=edges1';
 import {download, readFontFile, readMaterialFile} from './package.js?v=import-formats1';
-import {createScenePreview} from './scene-preview.js?v=import-scene1';
-import {checkAssets, exportScene, openScene, newObject, newScene, validateScene, validateSceneShader, shapeDimensions, pruneUnusedAssets} from './scene-project.js?v=motion-scale1';
+import {createScenePreview} from './scene-preview.js?v=morph1';
+import {checkAssets, exportScene, openScene, newObject, newScene, validateScene, validateSceneShader, shapeDimensions, pruneUnusedAssets} from './scene-project.js?v=morph1';
 
 import {sampleMotion, advanceSceneLoop} from './scene-motion.js?v=motion-scale1';
 
@@ -245,6 +246,52 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, ai, restore,
     return button;
   }
 
+  function syncMorph(object) {
+    const incoming = project.objects.find(o => o.morph?.target === object.id);
+    const used = new Set(project.objects.filter(o => o !== object && o.morph).flatMap(o => [o.id,o.morph.target]));
+    const targets = project.objects.filter(o => o !== object && morphable(o) && !used.has(o.id));
+    const {morph} = object;
+    $('morph-remove').hidden = !morph && !incoming;
+    $('morph-fields').hidden = Boolean(incoming) || !morphable(object) || !targets.length;
+    $('morph-hint').textContent = incoming ? 'Morph target of ' + incoming.name + '. Edit timing on that shape.' :
+      !morphable(object) ? 'Choose a shape without text or particle effects.' :
+      !targets.length ? 'Add another solid shape without text or effects to create a morph.' :
+      'Playback shows one solid shape, even for guides. Return to 0 s to edit both shapes.';
+    if ($('morph-fields').hidden) return;
+    const select = $('morph-target');
+    select.replaceChildren(...targets.map(o => new Option(o.name + ' · ' + o.shape + ' #' + (project.objects.indexOf(o)+1),o.id)));
+    select.value = morph?.target ?? targets[0].id;
+    const defaults = () => {
+      const target = targets.find(o => o.id === select.value);
+      const limit = target.end ?? project.duration;
+      const start = time >= object.start && time < limit && time <= (object.end ?? limit) ? time : object.start;
+      $('morph-start').value = start;
+      $('morph-end').value = Math.min(limit,Math.max(target.start,start+2));
+    };
+    select.onchange = defaults;
+    if (morph) {
+      $('morph-start').value = morph.start;
+      $('morph-end').value = morph.end;
+    } else defaults();
+    $('morph-easing').value = morph?.easing ?? 'ease';
+    $('morph-save').textContent = morph ? 'Update morph' : 'Create morph';
+  }
+
+  $('morph-save').onclick = () => run(async () => {
+    const morph = {target:$('morph-target').value,start:$('morph-start').valueAsNumber,
+      end:$('morph-end').valueAsNumber,easing:$('morph-easing').value};
+    const midpoint = (morph.start + morph.end)/2;
+    await changeObject(selected,{morph},files,project.assets,midpoint);
+    time = midpoint;
+    pause();
+    report('Morph saved. Showing the midpoint.');
+  });
+  $('morph-remove').onclick = () => run(async () => {
+    const source = project.objects.find(o => o.morph?.target === selected) ?? currentObject();
+    await changeObject(source.id,{morph:undefined});
+    report('Morph removed.');
+  });
+
   function sync(keyTime = time) {
     $('scene-title').value = project.title;
     $('scene-duration').value = project.duration;
@@ -268,6 +315,15 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, ai, restore,
       button.style.width = (length / project.duration * 100) + '%';
       button.title = object.name + ' · ' + object.start + ' s';
       row.append(button);
+      if (object.morph) {
+        const {target,start,end} = object.morph;
+        const band = document.createElement('span');
+        band.className = 'scene-morph-band';
+        band.style.left = start/project.duration*100 + '%';
+        band.style.width = (end-start)/project.duration*100 + '%';
+        button.title += ' → ' + project.objects.find(o => o.id === target).name + ' · ' + start + '–' + end + ' s';
+        row.append(band);
+      }
       for (const key of object.keyframes) {
         const marker = document.createElement('button');
         marker.type = 'button';
@@ -363,6 +419,7 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, ai, restore,
       objectInput('soundVolume').disabled = !attached;
       objectInput('soundLoop').checked = attached?.loop ?? true;
       objectInput('soundLoop').disabled = !attached;
+      syncMorph(object);
       $('scene-key-time').max = project.duration;
       $('scene-key-list').replaceChildren(...object.keyframes.map(key => {
         const button = document.createElement('button');
@@ -706,7 +763,7 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, ai, restore,
   $('scene-add-object').onclick = () => {
     if (busy || sourceDialog.open) return;
     const sources = [
-      ['', 'Empty text object'], ['effect:snow', 'Snow emitter'], ['effect:smoke', 'Smoke emitter'],
+      ['', 'Empty text object'], ['solid', 'Solid shape'], ['effect:snow', 'Snow emitter'], ['effect:smoke', 'Smoke emitter'],
       ...project.assets.filter(asset => ['font','model','alphabet'].includes(asset.type))
         .map(asset => [asset.id, asset.name])
     ];
@@ -723,6 +780,11 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, ai, restore,
     sourceDialog.showModal();
   };
   async function addFromSource(source) {
+    if (source === 'solid') {
+      await addObjects([newObject('shape',{solid:true,name:'Shape ' + (project.objects.length+1)})]);
+      setStep(2);
+      return;
+    }
     if (source === 'effect:snow' || source === 'effect:smoke') {
       const effect = defaultEffect(source.slice(7));
       await addObjects([newObject('effect', {name:effect.type === 'snow' ? 'Snow' : 'Smoke', effect})]);
@@ -743,7 +805,13 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, ai, restore,
   });
   $('scene-delete').onclick = () => run(async () => {
     const id = selected;
-    const objects = project.objects.filter(object => object.id !== id);
+    const objects = project.objects.filter(object => object.id !== id).map(object => {
+      if (object.morph?.target !== id) return object;
+      const source = {...object};
+      delete source.morph;
+      preview.update(source);
+      return source;
+    });
     const cleaned = pruneUnusedAssets({...project, objects}, files, true);
     preview.remove(id);
     selected = undefined;

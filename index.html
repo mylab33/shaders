@@ -9,7 +9,7 @@
 <script src="./src/install.js" defer></script>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="./style.css?v=fonts1">
+<link rel="stylesheet" href="./style.css?v=morph1">
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.181.2/build/three.module.js",
 "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.181.2/examples/jsm/",
@@ -256,6 +256,19 @@
 </section>
 </form>
 <div id="scene-motion-panel" data-scene-panel="2" hidden>
+<fieldset class="scene-section" id="scene-morph"><legend>Shape morph</legend>
+<p class="scene-hint" id="morph-hint"></p>
+<div id="morph-fields">
+<label>Transform into <select id="morph-target"></select></label>
+<div class="scene-fields">
+<label>Start (s) <input id="morph-start" type="number" min="0" step="any" required></label>
+<label>End (s) <input id="morph-end" type="number" min="0" step="any" required></label>
+</div>
+<label>Interpolation <select id="morph-easing"><option value="ease">Ease in/out</option><option value="linear">Linear</option></select></label>
+<button type="button" class="scene-primary" id="morph-save">Create morph</button>
+</div>
+<button type="button" id="morph-remove">Remove morph</button>
+</fieldset>
 <fieldset class="scene-section" id="scene-motion"><legend>Motion keyframes</legend>
 <p class="scene-hint">Changes at the selected time save automatically.</p>
 <div class="scene-fields">
@@ -448,4 +461,4 @@
 <div id="scene-tracks" class="scene-tracks"></div>
 </section>
 </section></main>
-<script type="module" src="./src/main.js?v=fonts1"></script></body></html>
+<script type="module" src="./src/main.js?v=morph1"></script></body></html>

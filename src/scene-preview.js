@@ -1,6 +1,7 @@
+import {morphMesh,sampleMorph} from './scene-morph.js';
 import {effectNode,restoreEffects} from './scene-effects.js';
 import {describeMaterial,restoreMaterials} from './procedural-material.js';
-import {buildSceneGLB} from './scene-glb.js?v=import-scene1';
+import {buildSceneGLB} from './scene-glb.js?v=morph1';
 import {parseFont,buildGeometry,buildPreviewEdges} from './geometry.js?v=edges1';
 import * as THREE from 'three';
 import {sampleMotion, sampleAnimation} from './scene-motion.js?v=motion-scale1';
@@ -461,6 +462,24 @@ export function createScenePreview({canvas, checkShader, makeMaterial, onSelect,
         const offset = soundOffset({start:0, end:null, sound:globalSound.config}, time, globalSound.sound.buffer.duration);
         playSound(globalSound.sound, offset, playing, playAudio);
       }
+      const targets = new Set();
+      for (const entry of entries.values()) {
+        const {object, tween} = entry;
+        const target = entries.get(object.morph?.target)?.object;
+        if (target) targets.add(target.id);
+        if (tween && (entry.from !== object || entry.to !== target)) {
+          tween.removeFromParent();
+          dispose(tween);
+          entry.tween = undefined;
+        }
+        if (target && !entry.tween) {
+          entry.from = object;
+          entry.to = target;
+          entry.tween = morphMesh(object,target);
+          entry.local.add(entry.tween);
+        }
+        if (entry.tween) entry.tween.visible = previewTiming;
+      }
       for (const entry of entries.values()) {
         const {root, local:group, object, sound, animate, text, textFit, shape} = entry;
         const local = time - object.start;
@@ -478,6 +497,12 @@ export function createScenePreview({canvas, checkShader, makeMaterial, onSelect,
         const visible = local >= 0 && (object.end === null || time <= object.end);
         root.visible = !previewTiming || visible;
         if (shape) shape.visible = object.solid || (!passenger && !playing);
+        if (previewTiming && targets.has(object.id)) root.visible = false;
+        if (entry.tween?.visible) {
+          shape.visible = false;
+          root.visible = local >= 0 && time <= (entry.to.end ?? Infinity);
+          sampleMorph(root,group,entry.tween,object,entry.to,time);
+        }
         entry.mixer?.setTime(Math.max(0,local));
         for (const {mesh,effect} of entry.particles ?? []) mesh.material.uniforms.clock.value=Math.max(0,time)*effect.speed;
         entry.imported?.animate(time);

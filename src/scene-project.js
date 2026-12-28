@@ -1,4 +1,4 @@
-import {morphable} from './scene-morph.js';
+import {morphKind} from './scene-morph.js?v=morph2';
 import {validEffect} from './scene-effects.js';
 import JSZip from 'jszip';
 import {download, readZip} from './package.js?v=import-formats1';
@@ -188,8 +188,9 @@ export function validateScene(scene) {
   for (const item of scene.objects) {
     if (item.morph === undefined) continue;
     const source = byId.get(item.id), target = byId.get(item.morph?.target);
-    if (!morphable(source) || !morphable(target) || source === target || paired.has(source) || paired.has(target))
-      throw Error('A morph needs two separate shapes without text, effects or another morph. Remove the morph first.');
+    const kind = morphKind(source,assetTypes);
+    if (!kind || kind !== morphKind(target,assetTypes) || source === target || paired.has(source) || paired.has(target))
+      throw Error('Pair two shapes or two texts with imported fonts. Remove particle effects and existing morphs first.');
     const {start,end,easing} = item.morph;
     if (!Number.isFinite(start) || !Number.isFinite(end) || start >= end ||
         start < source.start || start > (source.end ?? duration) ||

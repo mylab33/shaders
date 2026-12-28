@@ -1,7 +1,8 @@
-import {morphMesh,sampleMorph} from './scene-morph.js';
+import {textMorphMesh} from './text-morph.js';
+import {morphMesh,sampleMorph} from './scene-morph.js?v=morph2';
 import {effectNode,restoreEffects} from './scene-effects.js';
 import {describeMaterial,restoreMaterials} from './procedural-material.js';
-import {buildSceneGLB} from './scene-glb.js?v=morph1';
+import {buildSceneGLB} from './scene-glb.js?v=morph2';
 import {parseFont,buildGeometry,buildPreviewEdges} from './geometry.js?v=edges1';
 import * as THREE from 'three';
 import {sampleMotion, sampleAnimation} from './scene-motion.js?v=motion-scale1';
@@ -208,8 +209,7 @@ export function createScenePreview({canvas, checkShader, makeMaterial, onSelect,
     return fontCache.get(file);
   }
 
-  async function buildFontText(root, object, file) {
-    const font = await getFont(file);
+  function buildFontText(root, object, font) {
     const settings = {...DEFAULT_SETTINGS,...object.geometry};
     const shader = object.shader;
     if (shader) checkShader(shader.source);
@@ -269,9 +269,10 @@ export function createScenePreview({canvas, checkShader, makeMaterial, onSelect,
         entry.shape = new THREE.Mesh(geometry, object.solid ? new THREE.MeshStandardMaterial({color:object.color}) : new THREE.MeshBasicMaterial({color:object.color, wireframe:true, transparent:true, opacity:.3, depthWrite:false}));
         local.add(entry.shape);
         if (object.asset && object.text.trim()) {
+          if (assetType === 'font') entry.font = await getFont(file);
           entry.text = new THREE.Group();
           local.add(entry.text);
-          entry.animate = await (assetType === 'font' ? buildFontText : buildText)(entry.text, object, file);
+          entry.animate = entry.font ? buildFontText(entry.text, object, entry.font) : await buildText(entry.text, object, file);
           entry.textFit = fitTextToDimensions(entry.text, object.dimensions);
         }
       }
@@ -466,7 +467,7 @@ export function createScenePreview({canvas, checkShader, makeMaterial, onSelect,
       for (const entry of entries.values()) {
         const {object, tween} = entry;
         const target = entries.get(object.morph?.target)?.object;
-        if (target) targets.add(target.id);
+        if (target && (!entry.text || time < object.morph.end)) targets.add(target.id);
         if (tween && (entry.from !== object || entry.to !== target)) {
           tween.removeFromParent();
           dispose(tween);
@@ -475,10 +476,11 @@ export function createScenePreview({canvas, checkShader, makeMaterial, onSelect,
         if (target && !entry.tween) {
           entry.from = object;
           entry.to = target;
-          entry.tween = morphMesh(object,target);
+          entry.tween = entry.text ? textMorphMesh(entry,entries.get(target.id)) : morphMesh(object,target);
           entry.local.add(entry.tween);
         }
-        if (entry.tween) entry.tween.visible = previewTiming;
+        if (entry.tween) entry.tween.visible = previewTiming &&
+          (!entry.text || (time > object.morph.start && time < object.morph.end));
       }
       for (const entry of entries.values()) {
         const {root, local:group, object, sound, animate, text, textFit, shape} = entry;
@@ -497,11 +499,14 @@ export function createScenePreview({canvas, checkShader, makeMaterial, onSelect,
         const visible = local >= 0 && (object.end === null || time <= object.end);
         root.visible = !previewTiming || visible;
         if (shape) shape.visible = object.solid || (!passenger && !playing);
+        if (text) text.visible = !entry.tween?.visible;
         if (previewTiming && targets.has(object.id)) root.visible = false;
+        if (previewTiming && object.morph && text && time >= object.morph.end) root.visible = false;
         if (entry.tween?.visible) {
           shape.visible = false;
           root.visible = local >= 0 && time <= (entry.to.end ?? Infinity);
-          sampleMorph(root,group,entry.tween,object,entry.to,time);
+          const weight = sampleMorph(root,group,entry.tween,object,entry.to,time);
+          entry.tween.setOutline?.(weight);
         }
         entry.mixer?.setTime(Math.max(0,local));
         for (const {mesh,effect} of entry.particles ?? []) mesh.material.uniforms.clock.value=Math.max(0,time)*effect.speed;

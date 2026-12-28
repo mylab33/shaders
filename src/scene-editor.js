@@ -1,14 +1,14 @@
-import {morphable} from './scene-morph.js';
-import {setupProjects} from './projects.js?v=morph1';
-import {sceneContext, proposeScene} from './scene-plan.js?v=morph1';
+import {morphKind} from './scene-morph.js?v=morph2';
+import {setupProjects} from './projects.js?v=morph2';
+import {sceneContext, proposeScene} from './scene-plan.js?v=morph2';
 import {loadCatalog, loadSource} from './shader-catalog.js?v=fresh1';
 import {convertShader} from './import-shader.js';
 import {restoreTemporalSettings} from './temporal.js?v=speed1';
 import {defaultEffect} from './scene-effects.js';
 import {DEFAULT_SETTINGS} from './format.js?v=edges1';
 import {download, readFontFile, readMaterialFile} from './package.js?v=import-formats1';
-import {createScenePreview} from './scene-preview.js?v=morph1';
-import {checkAssets, exportScene, openScene, newObject, newScene, validateScene, validateSceneShader, shapeDimensions, pruneUnusedAssets} from './scene-project.js?v=morph1';
+import {createScenePreview} from './scene-preview.js?v=morph2';
+import {checkAssets, exportScene, openScene, newObject, newScene, validateScene, validateSceneShader, shapeDimensions, pruneUnusedAssets} from './scene-project.js?v=morph2';
 
 import {sampleMotion, advanceSceneLoop} from './scene-motion.js?v=motion-scale1';
 
@@ -249,17 +249,26 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, ai, restore,
   function syncMorph(object) {
     const incoming = project.objects.find(o => o.morph?.target === object.id);
     const used = new Set(project.objects.filter(o => o !== object && o.morph).flatMap(o => [o.id,o.morph.target]));
-    const targets = project.objects.filter(o => o !== object && morphable(o) && !used.has(o.id));
+    const types = new Map(project.assets.map(a => [a.id,a.type]));
+    const kind = morphKind(object,types);
+    const isText = kind === 'text';
+    $('morph-title').textContent = isText ? 'Text morph' : 'Shape morph';
+    const targets = project.objects.filter(o => o !== object && kind && morphKind(o,types) === kind && !used.has(o.id));
     const {morph} = object;
     $('morph-remove').hidden = !morph && !incoming;
-    $('morph-fields').hidden = Boolean(incoming) || !morphable(object) || !targets.length;
-    $('morph-hint').textContent = incoming ? 'Morph target of ' + incoming.name + '. Edit timing on that shape.' :
-      !morphable(object) ? 'Choose a shape without text or particle effects.' :
+    $('morph-fields').hidden = Boolean(incoming) || !targets.length;
+    $('morph-hint').textContent = incoming ? 'Morph target of ' + incoming.name + '. Edit timing on the starting object.' :
+      !kind ? 'Use two shapes or two texts with imported fonts, without particle effects.' :
+      isText && !targets.length ? 'Add a second text with an imported font and no particle effects or other morph.' :
+      isText ? 'Letters follow each font and text size. During the transition, filled outlines use the face colors and fitted depth. Return to 0 s to edit both texts.' :
       !targets.length ? 'Add another solid shape without text or effects to create a morph.' :
       'Playback shows one solid shape, even for guides. Return to 0 s to edit both shapes.';
     if ($('morph-fields').hidden) return;
     const select = $('morph-target');
-    select.replaceChildren(...targets.map(o => new Option(o.name + ' · ' + o.shape + ' #' + (project.objects.indexOf(o)+1),o.id)));
+    select.replaceChildren(...targets.map(o => {
+      const label = isText ? '“' + o.text + '” · ' + project.assets.find(a=>a.id===o.asset).name : o.name + ' · ' + o.shape;
+      return new Option(label + ' #' + (project.objects.indexOf(o)+1),o.id);
+    }));
     select.value = morph?.target ?? targets[0].id;
     const defaults = () => {
       const target = targets.find(o => o.id === select.value);

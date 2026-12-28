@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 import {sampleMotion, sampleAnimation} from './scene-motion.js?v=motion-scale1';
 
-export function morphable(object) {
-  return object?.type === 'shape' && !object.text.trim() && !object.effect;
+export function morphKind(object,assetTypes) {
+  if (object?.type !== 'shape' || object.effect) return;
+  if (!object.text.trim()) return 'shape';
+  if (assetTypes.get(object.asset)==='font') return 'text';
 }
 
 // Each side has its own normals so corners stay sharp on the box. Both
@@ -50,5 +52,10 @@ export function sampleMorph(root,local,mesh,source,target,time) {
   const animation=o=>sampleAnimation(o.animation,time-o.start);
   applyPose(local,animation(source),animation(target),t,1);
   mesh.morphTargetInfluences[0]=t;
-  mesh.material.color.set(source.color).lerp(new THREE.Color(target.color),t);
+  if (mesh.setTextWeight) {
+    mesh.setTextWeight(t);
+    const entrance=o=>o.enter ? .6+.4*THREE.MathUtils.smoothstep(time-o.start,0,o.enter) : 1;
+    local.scale.multiplyScalar(THREE.MathUtils.lerp(entrance(source),entrance(target),t));
+  } else mesh.material.color.set(source.color).lerp(new THREE.Color(target.color),t);
+  return t;
 }

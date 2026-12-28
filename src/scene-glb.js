@@ -1,4 +1,5 @@
-import {morphMesh,sampleMorph} from './scene-morph.js';
+import {textMorphMesh} from './text-morph.js';
+import {morphMesh,sampleMorph} from './scene-morph.js?v=morph2';
 import {particleExtension,smokeAtlasURL} from './scene-effects.js';
 import {extensionName} from './procedural-material.js';
 import * as THREE from 'three';
@@ -94,12 +95,41 @@ function addImportedMotion(source,clone,clip,start,duration,tracks) {
   }
 }
 
-function addMorph(scene,source,target,duration,tracks,colors) {
-  const root = new THREE.Group(), local = new THREE.Group(), mesh = morphMesh(source,target);
+// glTF cannot animate triangle indices. Share the moving vertices across
+// short intervals and switch only the triangulation with STEP visibility.
+function exportTextSurfaces(local,mesh,source,times,weights,tracks) {
+  const {start,end,easing} = source.morph;
+  const steps = 20;
+  const boundary = t => start+(end-start)*(easing==='ease' ? .5-Math.sin(Math.asin(1-2*t)/3) : t);
+  for (let i=0;i<=steps;i++) {
+    mesh.setOutline(i/steps);
+    const geometry = new THREE.BufferGeometry();
+    geometry.attributes = mesh.geometry.attributes;
+    geometry.morphAttributes = mesh.geometry.morphAttributes;
+    geometry.setIndex(new THREE.Uint32BufferAttribute(mesh.geometry.index.array.slice(0,mesh.geometry.drawRange.count),1));
+    geometry.groups = mesh.geometry.groups.slice();
+    const part = new THREE.Mesh(geometry,mesh.material);
+    part.scale.setScalar(i ? 0 : 1);
+    local.add(part);
+    const keys = [0], scales = [i ? 0 : 1];
+    if (i) { keys.push(boundary((i-.5)/steps)); scales.push(1); }
+    if (i<steps) { keys.push(boundary((i+.5)/steps)); scales.push(0); }
+    tracks.push(new THREE.VectorKeyframeTrack(part.uuid+'.scale',keys,scales.flatMap(v=>[v,v,v]),THREE.InterpolateDiscrete));
+    // Keep only the weight samples bracketing this interval.
+    const lo = Math.max(0,times.findIndex(t=>t>=(i ? keys[1] : 0))-1);
+    const hi = i===steps ? times.length : times.findIndex(t=>t>=keys.at(-1))+2;
+    tracks.push(new THREE.NumberKeyframeTrack(part.uuid+'.morphTargetInfluences',times.slice(lo,hi),weights.slice(lo,hi)));
+  }
+}
+
+function addMorph(scene,entry,destination,duration,tracks,colors) {
+  const source = entry.object, target = destination.object;
+  const mesh = entry.text ? textMorphMesh(entry,destination) : morphMesh(source,target);
+  const root = new THREE.Group(), local = new THREE.Group();
   root.name = source.name;
   scene.add(root);
   root.add(local);
-  local.add(mesh);
+  if (!entry.text) local.add(mesh);
   const {start,end} = source.morph;
   const samples = new Set([...sampleTimes(duration,source),...sampleTimes(duration,target),start,end]);
   const count = Math.max(12,Math.ceil((end-start)*30));
@@ -109,21 +139,25 @@ function addMorph(scene,source,target,duration,tracks,colors) {
     !i || Math.fround(t) !== Math.fround(all[i-1]));
   const transforms = [root,local].flatMap(node => ['position','quaternion','scale'].map(property =>
     ({node,property,values:[]})));
-  const weights = [], rgba = [];
+  const weights = [], materials = [mesh.material].flat();
+  const rgba = materials.map(()=>[]);
   for (const time of times) {
     sampleMorph(root,local,mesh,source,target,time);
     if (time < source.start || time > (target.end ?? duration)) root.scale.setScalar(0);
     for (const {node,property,values} of transforms) node[property].toArray(values,values.length);
     weights.push(mesh.morphTargetInfluences[0]);
-    rgba.push(...mesh.material.color.toArray(),1);
+    materials.forEach((m,i)=>rgba[i].push(...m.color.toArray(),1));
   }
   for (const {node,property,values} of transforms) {
     const Type = property==='quaternion' ? THREE.QuaternionKeyframeTrack : THREE.VectorKeyframeTrack;
     tracks.push(new Type(node.uuid+'.'+property,times,values));
   }
-  tracks.push(new THREE.NumberKeyframeTrack(mesh.uuid+'.morphTargetInfluences',times,weights));
+  if (entry.text) exportTextSurfaces(local,mesh,source,times,weights,tracks);
+  else tracks.push(new THREE.NumberKeyframeTrack(mesh.uuid+'.morphTargetInfluences',times,weights));
   sampleMorph(root,local,mesh,source,target,0);
-  if (source.color !== target.color) colors.set(mesh.material,{times,rgba});
+  materials.forEach((m,i)=>{
+    if (rgba[i].some((v,k)=>v!==rgba[i][k%4])) colors.set(m,{times,rgba:rgba[i]});
+  });
 }
 
 // Core glTF carries the shape weights. Color animation is optional for players.
@@ -170,7 +204,7 @@ export async function buildSceneGLB(project, entries) {
     for (const object of project.objects) {
       if (targets.has(object.id)) continue;
       if (object.morph) {
-        addMorph(scene,object,entries.get(object.morph.target).object,project.duration,tracks,colors);
+        addMorph(scene,entries.get(object.id),entries.get(object.morph.target),project.duration,tracks,colors);
         continue;
       }
       const entry = entries.get(object.id);

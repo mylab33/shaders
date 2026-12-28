@@ -92,10 +92,26 @@ During playback one solid volume replaces the pair, including wireframe guides.
 It follows the first object's motion until the transition and the second
 object's motion afterwards. Its lifetime runs from the first cue's start to
 the second cue's end. Audio cues remain independent. Each box or cylinder
-can belong to one pair. Text, particle effects and imported models are excluded.
+can belong to one pair. Particle effects and imported models are excluded.
 Scene ZIP preserves the editable pair. GLB exports animated mesh weights and
 uses the optional KHR_animation_pointer extension for color changes. Players
 without that extension keep the starting color.
+
+### Text morphs
+
+Import two fonts in **Scenes → Files**, then add a text object for each font
+in **Objects**. Set each word under **Text** and its dimensions under **Motion**.
+Select the starting text and open **Motion → Text morph**. Choose the destination
+by its text and font, set the interval, then click **Create morph**. Scrub the
+timeline to preview the result. The same font can also be used at both ends.
+
+Letters are paired from left to right. Extra letters, accents and holes grow
+or contract as the outlines change. The transition uses filled contours, face
+colors and fitted depth. The preview shows the original shaders and extrusion
+profiles before and after the transition. GLB uses filled contours throughout
+and samples the triangulation at 21 stages while the vertices move continuously.
+The editable scene ZIP keeps both original fonts and text settings. VXA
+alphabets and particle emitters cannot be paired as font text.
 
 ## Audio and shared scenes
 

@@ -1,6 +1,6 @@
 import {liveChannel} from './live.js';
 import JSZip from 'jszip';
-import {validateScene, checkAssets, exportScene} from './scene-project.js?v=morph1';
+import {validateScene, checkAssets, exportScene} from './scene-project.js?v=morph2';
 
 const el = id => document.getElementById(id);
 const base = '/api/projects';

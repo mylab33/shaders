@@ -11,6 +11,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -44,7 +46,24 @@ jobs:
           platforms: linux/amd64,linux/arm64
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+      - name: Check for a documentation or CI-only update on main
+        id: studio
+        env:
+          PREVIOUS: ${{ github.event.before }}
+        run: |
+          if [[ -n "$PREVIOUS" && "$(git rev-parse HEAD^)" == "$PREVIOUS" ]] &&
+             git diff --quiet "$PREVIOUS" HEAD -- . ':!README.md' ':!.github/workflows/container.yml' &&
+             docker buildx imagetools inspect "ghcr.io/$GITHUB_REPOSITORY:studio-$PREVIOUS" > /dev/null; then
+            echo "reuse=$PREVIOUS" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Reuse the unchanged multi-platform studio image
+        if: steps.studio.outputs.reuse
+        env:
+          IMAGE: ghcr.io/${{ github.repository }}
+          PREVIOUS: ${{ steps.studio.outputs.reuse }}
+        run: docker buildx imagetools create -t "$IMAGE:studio-$GITHUB_SHA" "$IMAGE:studio-$PREVIOUS"
       - name: Publish authenticated studio
+        if: ${{ !steps.studio.outputs.reuse }}
         uses: docker/build-push-action@v6
         with:
           context: .
@@ -53,3 +72,13 @@ jobs:
           platforms: linux/amd64,linux/arm64
           tags: ghcr.io/${{ github.repository }}:studio-${{ github.sha }}
           labels: ${{ steps.meta.outputs.labels }}
+
+      - name: Update studio-latest only for the current main commit
+        if: github.ref == 'refs/heads/main'
+        env:
+          IMAGE: ghcr.io/${{ github.repository }}
+        run: |
+          head=$(git ls-remote origin refs/heads/main | cut -f1)
+          if [[ "$head" == "$GITHUB_SHA" ]]; then
+            docker buildx imagetools create -t "$IMAGE:studio-latest" "$IMAGE:studio-$GITHUB_SHA"
+          fi

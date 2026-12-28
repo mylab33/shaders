@@ -89,9 +89,10 @@ Scenes → Scene settings → Shared library publishes immutable snapshots
 including audio and other referenced assets. All studio users can open a
 copy. Refresh to see new snapshots.
 
-The default Docker target serves the static site. Build the shared studio
+The default Docker target serves the static site (`ghcr.io/mylab33/shaders:latest`). Build the shared studio
 with `docker build --target studio -t shaderlab-studio .`. CI publishes
-`ghcr.io/mylab33/shaders:studio-<full commit SHA>`. Set STUDIO_ORIGIN to
+`ghcr.io/mylab33/shaders:studio-<full commit SHA>`. The current main build also gets
+`ghcr.io/mylab33/shaders:studio-latest`. Set STUDIO_ORIGIN to
 the exact browser origin, mount writable storage at /data, and run an
 authenticating proxy in the same pod. The server listens on 127.0.0.1:8080
 and trusts X-Forwarded-User from that proxy. Keep the 5 GiB volume backed up.

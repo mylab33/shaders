@@ -65,3 +65,11 @@ test('extracts letters from OpenAI quadrilaterals and falls back to supplied out
   assert.equal(glyphShapes(outlineFont(outlines).font,'O').shapes[0].holes.length,1);
   assert.throws(()=>detectPhotoOutlines(photo,null),/invalid lettering analysis/);
 });
+
+test('photo font exports a space and preserves the preview text through OTF parsing',()=>{
+  const glyph=generatedGlyph({advance:500,contours:[[[40,0],[250,680],[460,0]]]},'A');
+  const {font,name}=outlineFont({A:glyph});
+  const imported=parseFont(font.toArrayBuffer(),name).font;
+  assert.equal(imported.charToGlyph(' ').advanceWidth,330);
+  assert.equal(imported.getAdvanceWidth('A A',1000),1330);
+});

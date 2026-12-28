@@ -947,6 +947,24 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, ai, restore,
 
   sync();
   return {
+    async attachFont(file, text) {
+      if (busy) throw Error('Scene is busy. Please try again.');
+      let failure;
+      await run(async () => {
+        try {
+          await restoreScene();
+          if (collaboration && !panel.classList.contains('shared')) throw Error('Open or create a scene in Scenes first, then return to Fonts.');
+          if (readOnly) throw Error('Request control in Scenes before adding text.');
+          const asset = {id:crypto.randomUUID(), type:'font', name:file.name};
+          const object = newObject('shape', {asset:asset.id, name:text.slice(0,100), text});
+          await addObjects([object], [...project.assets,asset], new Map(files).set(asset.id,file));
+          showSection('objects');
+          setStep(3);
+          await saveQueue;
+        } catch (error) { failure = error; }
+      });
+      if (failure) throw failure;
+    },
     async attachVoice(file) {
       if (busy) throw Error('Scene is busy. Please try again.');
       let failure;

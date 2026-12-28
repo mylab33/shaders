@@ -176,7 +176,8 @@ export function generatedGlyph(raw, character) {
 }
 
 export function outlineFont(outlines) {
-  const glyphs = [new opentype.Glyph({name:'.notdef', advanceWidth:500, path:new opentype.Path()})];
+  const glyphs = [new opentype.Glyph({name:'.notdef', advanceWidth:500, path:new opentype.Path()}),
+    new opentype.Glyph({name:'space',unicode:32,advanceWidth:330,path:new opentype.Path()})];
   for (const [character, glyph] of Object.entries(outlines)) {
     const path = new opentype.Path();
     const contours = [...glyph.contours].sort((a,b)=>Math.abs(area(b))-Math.abs(area(a)));

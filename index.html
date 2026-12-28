@@ -9,7 +9,7 @@
 <script src="./src/install.js" defer></script>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="./style.css?v=refine-width1">
+<link rel="stylesheet" href="./style.css?v=fonts1">
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.181.2/build/three.module.js",
 "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.181.2/examples/jsm/",
@@ -20,6 +20,7 @@
 <header><strong>◈ ShaderLab</strong><span>Voxen · Quest 3</span>
 <nav class="workspace-switch" aria-label="Workspace">
 <button id="workspace-material" type="button" aria-pressed="true">Materials</button>
+<button id="workspace-fonts" type="button" aria-pressed="false">Fonts</button>
 <button id="workspace-scene" type="button" aria-pressed="false">Scenes</button>
 <button id="workspace-audio" type="button" aria-pressed="false">Audio</button>
 <a href="./gallery/">Gallery</a>
@@ -277,6 +278,52 @@
 </section>
 <p id="scene-status" role="status"></p>
 </section>
+<section id="fonts-editor" hidden aria-labelledby="fonts-title">
+  <div class="font-column">
+    <h2 id="fonts-title">Photo to font</h2>
+    <p class="subtle">Choose a close-up of lettering with clear contrast. PNG, JPEG or WebP up to 20 MB.</p>
+    <button data-file-input="font-upload">Choose lettering photo…</button>
+    <input id="font-upload" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+    <img id="font-photo" hidden alt="Selected lettering">
+    <label>Style notes (optional)<input id="photo-direction" maxlength="500" placeholder="Keep the rounded corners"></label>
+    <label>Characters to complete<input id="custom-chars" value="ABCDEFGHIJKLMNOPQRSTUVWXYZ" maxlength="120"></label>
+    <p class="subtle">Conversion sends the photo to OpenAI using your API key. Generate missing letters separately. API charges may apply.</p>
+    <details><summary>OpenAI settings</summary>
+      <label>Vision model<input id="font-model" value="gpt-5.4" required maxlength="80"></label>
+    </details>
+    <button class="scene-primary" id="photo-convert" hidden>Convert photo with OpenAI</button>
+    <button id="photo-cancel" hidden>Cancel generation</button>
+    <p id="photo-generation-status" role="status">Choose a photo to begin.</p>
+    <button id="photo-reference" hidden>Use photo in Materials</button>
+  </div>
+  <div class="font-column">
+    <div class="toolbar"><h2>Type preview</h2><span class="grow"></span>
+      <button id="font-export" disabled>Download OTF</button>
+      <button id="font-scene" class="scene-primary" disabled>Add text to scene</button>
+    </div>
+    <div id="font-paper">
+      <span id="font-empty">Aa</span>
+      <svg hidden id="font-preview" role="img" aria-label="Lettering preview" preserveAspectRatio="xMidYMid meet"><path/></svg>
+    </div>
+    <label>Preview text<input id="font-text" maxlength="120" placeholder="Type a word" disabled></label>
+    <p class="subtle" id="font-hint">Download your font before leaving the page. Only the finished font is added to a scene.</p>
+    <div id="photo-tools" hidden>
+      <div class="toolbar"><h2>Glyphs</h2><span class="subtle" id="photo-summary"></span><span class="grow"></span>
+        <button id="photo-complete">Generate missing letters</button>
+      </div>
+      <div id="font-grid" aria-label="Select a character"></div>
+      <div id="photo-adjust">
+        <h2 id="photo-adjust-title"></h2>
+        <div class="toolbar">
+          <label>Width (%)<input type="number" id="photo-width" min="25" max="200"></label>
+          <label>Height (%)<input type="number" id="photo-height" min="25" max="200"></label>
+          <label>Baseline shift<input type="number" id="photo-offset" min="-400" max="400"></label>
+          <button id="photo-apply">Apply</button><button id="photo-generate-one"></button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
 <section id="audio-editor" aria-labelledby="audio-title" hidden>
 <h1 id="audio-title">Audio</h1>
 <p>Extract sounds from an MP4 or audio file. Processing stays in your browser.</p>
@@ -390,4 +437,4 @@
 <div id="scene-tracks" class="scene-tracks"></div>
 </section>
 </section></main>
-<script type="module" src="./src/main.js?v=import-scene1"></script></body></html>
+<script type="module" src="./src/main.js?v=fonts1"></script></body></html>

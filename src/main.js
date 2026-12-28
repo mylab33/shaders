@@ -1,3 +1,4 @@
+import {setupFonts} from './fonts.js';
 import {setupAudio} from './denoise.js';
 import {fragment, makeMaterial} from './shader-material.js';
 import {createFullscreenController, bindPreviewTaps} from './preview-fullscreen.js?v=tap1';
@@ -8,8 +9,8 @@ import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {DEFAULT_SETTINGS,NEUTRAL_MATERIAL} from './format.js?v=edges1';
 import {download,readMaterialFile} from './package.js?v=import-formats1';
-import {initSceneEditor} from './scene-editor.js?v=import-scene1';
-import {initAI} from './ai.js?v=motion-scale1';
+import {initSceneEditor} from './scene-editor.js?v=fonts1';
+import {initAI} from './ai.js?v=fonts1';
 
 const $=id=>document.getElementById(id);
 for(const button of document.querySelectorAll('[data-file-input]')){
@@ -158,7 +159,7 @@ document.addEventListener('keydown',event=>{
 });
 function frame(now){
  const dt=document.hidden?0:Math.max(0,(now-previous)/1000);previous=now;
- if(editingAudio){requestAnimationFrame(frame);return;}
+ if($('preview').hidden){requestAnimationFrame(frame);return;}
  if(!editingScene&&settings.speed>0){
   clock=advanceTime(clock,dt,settings);
   updateUniforms();
@@ -311,13 +312,15 @@ sceneEditor=initSceneEditor({
 });
 
 setupAudio({attach:sceneEditor.attachVoice});
+setupFonts({ai,attach:sceneEditor.attachFont,setWorkspace});
 function setWorkspace(workspace){
  cancelPreviewTap();
  editingScene=workspace==='scene';
  editingAudio=workspace==='audio';
  orbit.enabled=workspace==='material';
  $('audio-editor').hidden=!editingAudio;
- $('preview').hidden=editingAudio;
+ $('fonts-editor').hidden=workspace!=='fonts';
+ $('preview').hidden=editingAudio||workspace==='fonts';
  if(!editingAudio) for(const audio of $('audio-editor').querySelectorAll('audio'))audio.pause();
  sceneEditor.setActive(editingScene);
  sceneEditor.setFullscreen(editingScene && fullscreen.isActive());
@@ -329,6 +332,6 @@ function setWorkspace(workspace){
  $('status').hidden=workspace!=='material';
  $('canvas').setAttribute('aria-describedby',editingScene?'scene-controls':'fullscreen-help');
 }
-for(const name of ['material','scene','audio']) $('workspace-'+name).onclick=()=>setWorkspace(name);
+for(const name of ['material','fonts','scene','audio']) $('workspace-'+name).onclick=()=>setWorkspace(name);
 
 if (account && /^\?project=[a-f0-9]{32}$/.test(location.search)) setWorkspace('scene');

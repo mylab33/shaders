@@ -1,4 +1,4 @@
-import {detectPhotoOutlines, generatedGlyph} from './photo-glyphs.js?v=photo2';
+import {detectPhotoOutlines, generatedGlyph} from './photo-glyphs.js?v=fonts1';
 
 export function isPhotoFile(file) {
   return ['image/png','image/jpeg','image/webp'].includes(file.type)||/\.(png|jpe?g|webp)$/i.test(file.name);
@@ -50,8 +50,8 @@ export function initPhotoEditor({targets,selected,onChange,ai,useMaterialReferen
     status.dataset.error=String(error);
   }
 
-  function update(next,character) {
-    onChange(next,character);
+  function update(next,character,replacing=false) {
+    onChange(next,character,replacing);
     outlines=next;
     active=true;
     syncControls();
@@ -72,8 +72,8 @@ export function initPhotoEditor({targets,selected,onChange,ai,useMaterialReferen
     convert.disabled=busy;
     $('photo-reference').hidden=!reference;
     $('photo-reference').disabled=busy;
-    for(const id of ['font-family','font-upload','extra-accents','extra-punctuation','custom-chars'])$(id).disabled=busy;
-    $('font-weight').disabled=$('font-italic').disabled=active||busy;
+    for(const id of ['font-model','font-upload','photo-direction','custom-chars'])$(id).disabled=busy;
+    document.querySelector('[data-file-input="font-upload"]').disabled=busy;
     $('photo-adjust').hidden=!active;
     $('photo-adjust-title').textContent=character+' · '+(glyph?.source||'missing');
     $('photo-apply').disabled=busy||!glyph;
@@ -105,6 +105,7 @@ export function initPhotoEditor({targets,selected,onChange,ai,useMaterialReferen
 
   async function run(operation) {
     if(generating)return;
+    if(!$('font-model').value.trim())return message('Enter a model in OpenAI settings.',true);
     generating=new AbortController();
     const {signal}=generating;
     status.setAttribute('aria-busy','true');
@@ -174,7 +175,7 @@ export function initPhotoEditor({targets,selected,onChange,ai,useMaterialReferen
 
   convert.onclick=()=>{
     const file=selectedFile;
-    if(!file)return;
+    if(!file||active&&!confirm('Replace the current font with a new conversion? Download it first to keep a copy.'))return;
     return run(async(signal,count)=>{
       message('Reading '+file.name+'…');
       const {pixels,image}=await readPhoto(file);
@@ -186,12 +187,13 @@ export function initPhotoEditor({targets,selected,onChange,ai,useMaterialReferen
       const detected=detectPhotoOutlines(pixels,result);
       const characters=Object.keys(detected);
       if(!characters.length)throw Error('No usable lettering found. Try a tighter photo with clearer contrast.');
-      update(detected,characters[0]);
+      editCharacter=undefined;
+      update(detected,characters[0],true);
       reference=image;
       selectedFile=undefined;
       syncControls();
       count(characters.length);
-      await complete(missingGlyphs(),signal,count);
+      message(characters.length+(characters.length===1?' letter':' letters')+' detected. Review the glyphs or generate missing letters.');
     });
   };
 

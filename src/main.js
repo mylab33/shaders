@@ -1,5 +1,4 @@
 import {composeLayers} from './layers.js';
-import {setupFonts} from './fonts.js';
 import {setupAudio} from './denoise.js';
 import {fragment, makeMaterial} from './shader-material.js';
 import {createFullscreenController, bindPreviewTaps} from './preview-fullscreen.js?v=tap1';
@@ -368,15 +367,13 @@ sceneEditor=initSceneEditor({
 });
 
 setupAudio({attach:sceneEditor.attachVoice});
-setupFonts({ai,attach:sceneEditor.attachFont,setWorkspace});
 function setWorkspace(workspace){
  cancelPreviewTap();
  editingScene=workspace==='scene';
  editingAudio=workspace==='audio';
  orbit.enabled=workspace==='material';
  $('audio-editor').hidden=!editingAudio;
- $('fonts-editor').hidden=workspace!=='fonts';
- $('preview').hidden=editingAudio||workspace==='fonts';
+ $('preview').hidden=editingAudio;
  if(!editingAudio) for(const audio of $('audio-editor').querySelectorAll('audio'))audio.pause();
  sceneEditor.setActive(editingScene);
  sceneEditor.setFullscreen(editingScene && fullscreen.isActive());
@@ -388,6 +385,6 @@ function setWorkspace(workspace){
  $('status').hidden=workspace!=='material';
  $('canvas').setAttribute('aria-describedby',editingScene?'scene-controls':'fullscreen-help');
 }
-for(const name of ['material','fonts','scene','audio']) $('workspace-'+name).onclick=()=>setWorkspace(name);
+for(const name of ['material','scene','audio']) $('workspace-'+name).onclick=()=>setWorkspace(name);
 
 if (account && /^\?project=[a-f0-9]{32}$/.test(location.search)) setWorkspace('scene');

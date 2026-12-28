@@ -4,21 +4,6 @@ Browser editor to create artistic 2D/3D alphabets for Voxen / Meta Quest 3.
 
 Live: https://mylab33.github.io/shaders/
 
-## Fonts from lettering photos
-
-Open **Fonts** and choose a tightly framed PNG, JPEG or WebP up to 20 MB.
-**Convert photo with OpenAI** sends the image directly from the browser using
-your API key. Choose a vision model available to your account under OpenAI
-settings. Check the detected letters before using **Generate missing letters**.
-This sends vector samples for additional paid requests. Edit the target
-characters to limit generation to the letters you need.
-
-Select a glyph to adjust its proportions or baseline. Type a preview, then
-download the OTF before reloading. The working outlines stay in this tab.
-To use the font in 3D, open or create an editable scene in **Scenes**, return
-to **Fonts** and choose **Add text to scene**. This adds the font file and
-a text object to that scene. The source photo stays out of the scene.
-
 ## Workflow
 
 Alphabet → Texture → Extrusion → Refine → Export. Always includes A–Z, a–z

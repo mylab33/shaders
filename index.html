@@ -38,7 +38,7 @@
 <small>Key sent directly to the API from your browser, without a backend. Use a restricted key.</small>
 <div class="toolbar"><button type="submit">Connect</button><button type="button" id="key-skip">Cancel</button></div><p id="key-message" role="status"></p></form></dialog>
 <main><section class="editor" id="material-editor">
-<nav id="steps" aria-label="Creation"><button data-step="1">1 · Texture</button><button data-step="3">2 · Refine</button><button data-step="4">3 · Export</button></nav>
+<nav id="steps" aria-label="Creation"><button data-step="1">1 · Texture</button><button data-step="2">2 · Fonts</button><button data-step="3">3 · Refine</button><button data-step="4">4 · Export</button></nav>
 <section class="step-panel" data-panel="1" hidden><h2 id="material-heading">Texture</h2><details><summary>Import external shader</summary><button type="button" data-file-input="material-file">Import GLSL, VXMAT or ShaderLab ZIP…</button><input id="material-file" type="file" hidden><label>Paste GLSL or Shadertoy source<textarea id="external-source" rows="8" spellcheck="false"></textarea></label><button id="import-paste" type="button">Convert and import</button><p id="import-status" role="status"></p></details>
 <div id="texture-editor" style="display:grid;gap:13px"><label>Base color <input id="base-color" type="color" value="#bcbcbc"></label><label>Palette <select id="palette"><option>Neutral</option><option>Warm</option><option>Cool</option><option>Monochrome</option><option>Vibrant</option></select></label>
 <label>Style <select id="texture-style"><option>Neutral</option><option>Organic</option><option>Geometric</option><option>Metallic</option><option>Neon</option><option>Stone</option></select></label>
@@ -53,6 +53,31 @@
 <p>Model <strong>GPT-6.2 Sol</strong></p>
 <label>Effort <select id="ai-effort"><option>low</option><option selected>medium</option><option>high</option></select></label>
 <div class="toolbar"><button id="ai-test">Test key</button><button id="ai-clear">Disconnect</button></div></details></div></section>
+<section class="step-panel" data-panel="2" hidden>
+<h2>Fonts</h2>
+<p class="subtle">Choose a clear, tightly cropped lettering photo. Conversion sends it to OpenAI and uses your API key to complete A–Z, a–z and 0–9 in several requests. A new conversion replaces the current font.</p>
+<button type="button" data-file-input="font-upload">Choose lettering photo…</button>
+<input id="font-upload" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+<label>Style guidance <input id="photo-direction" maxlength="500" placeholder="Keep the angular cuts and heavy strokes"></label>
+<button id="photo-convert" type="button" hidden>Convert photo to font</button>
+<button id="photo-cancel" type="button" hidden>Cancel conversion</button>
+<p id="photo-generation-status" role="status"></p>
+<div id="photo-tools" class="photo-tools" hidden>
+<div id="photo-summary" class="subtle"></div>
+<div class="photo-legend"><span data-origin="captured">Photo</span><span data-origin="generated">Generated</span><span data-origin="missing">Missing</span></div>
+<div class="glyph-grid" id="photo-grid" aria-label="Select glyph"></div>
+<div class="toolbar"><button id="photo-complete" type="button">Generate missing glyphs</button><button id="photo-reference" type="button" hidden>Use photo as material reference</button></div>
+<fieldset id="photo-adjust" hidden>
+<legend id="photo-adjust-title">Selected glyph</legend>
+<div class="photo-adjust-grid">
+<label>Width (%) <input id="photo-width" type="number" min="50" max="150" value="100"></label>
+<label>Height (%) <input id="photo-height" type="number" min="50" max="150" value="100"></label>
+<label>Vertical offset <input id="photo-offset" type="number" min="-250" max="250" value="0"></label>
+</div>
+<div class="toolbar"><button id="photo-apply" type="button">Apply adjustments</button><button id="photo-generate-one" type="button">Generate selected glyph</button></div>
+</fieldset>
+<button type="button" id="photo-export">Download OTF</button>
+</div></section>
 <section class="step-panel" data-panel="3" hidden><h2>Refine</h2>
 <p class="subtle">Refine the procedural texture.</p><details open><summary>Animation</summary>
 <label>Loop duration (seconds) <input id="duration" type="number" min=".1" max="600" step=".1" value="8"></label>
@@ -390,4 +415,4 @@
 <div id="scene-tracks" class="scene-tracks"></div>
 </section>
 </section></main>
-<script type="module" src="./src/main.js?v=import-scene1"></script></body></html>
+<script type="module" src="./src/main.js?v=fonts1"></script></body></html>

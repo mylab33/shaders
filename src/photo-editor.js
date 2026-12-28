@@ -72,8 +72,8 @@ export function initPhotoEditor({targets,selected,onChange,ai,useMaterialReferen
     convert.disabled=busy;
     $('photo-reference').hidden=!reference;
     $('photo-reference').disabled=busy;
-    for(const id of ['font-family','font-upload','extra-accents','extra-punctuation','custom-chars'])$(id).disabled=busy;
-    $('font-weight').disabled=$('font-italic').disabled=active||busy;
+    $('font-upload').disabled=busy;
+    $('photo-direction').disabled=busy;
     $('photo-adjust').hidden=!active;
     $('photo-adjust-title').textContent=character+' · '+(glyph?.source||'missing');
     $('photo-apply').disabled=busy||!glyph;

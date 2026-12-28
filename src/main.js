@@ -1,3 +1,4 @@
+import {setupPhotoFont} from './photo-font.js';
 import {setupAudio} from './denoise.js';
 import {fragment, makeMaterial} from './shader-material.js';
 import {createFullscreenController, bindPreviewTaps} from './preview-fullscreen.js?v=tap1';
@@ -25,15 +26,15 @@ function announce(message,isError=false){
  status.textContent=message;status.style.color=isError?'#ffa5af':'#aaf3d7';
 }
 function showStep(index){
- const flow=[1,3,4];step=flow.includes(index)?index:1;
+ const flow=[1,2,3,4];step=flow.includes(index)?index:1;
  document.querySelectorAll('[data-panel]').forEach(p=>p.hidden=Number(p.dataset.panel)!==step);
  document.querySelectorAll('[data-step]').forEach(b=>b.setAttribute('aria-current',Number(b.dataset.step)===step?'step':'false'));
  $('prev-step').disabled=step===1;$('next-step').disabled=step===4;
  if(!mesh)renderTexture();
 }
 document.querySelectorAll('[data-step]').forEach(b=>b.onclick=()=>showStep(Number(b.dataset.step)));
-$('prev-step').onclick=()=>showStep(({3:1,4:3})[step]??1);
-$('next-step').onclick=()=>showStep(({1:3,3:4})[step]??4);
+$('prev-step').onclick=()=>showStep(step-1);
+$('next-step').onclick=()=>showStep(step+1);
 
 const canvas=$('canvas');
 const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'});
@@ -237,14 +238,18 @@ $('import-paste').onclick=async()=>{
 
 $('texture-editor').hidden=false;
 const dbPromise=new Promise((resolve,reject)=>{const r=indexedDB.open(account?'shaderlab-sessions-'+account:'shaderlab-sessions',1);r.onupgradeneeded=()=>r.result.createObjectStore('sessions',{keyPath:'id'});r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
+const photoFont=setupPhotoFont(ai,scheduleSave,()=>{
+ showStep(1);
+ scheduleSave();
+});
 const draftId='material-draft-v1';
 let restoring=true,saving=false,saveAgain=false,saveTimer;
-const draftFields=['ai-prompt','refine-prompt','ai-effort'];
+const draftFields=['photo-direction','ai-prompt','refine-prompt','ai-effort'];
 function dbOp(mode,fn){return dbPromise.then(db=>new Promise((resolve,reject)=>{const tx=db.transaction('sessions',mode),r=fn(tx.objectStore('sessions'));tx.oncomplete=()=>resolve(r.result);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error); }));}
 function snapshot(){
  readControls();
  return {id:draftId,updated:Date.now(),settings:{...settings},source:activeSource,history:[...shaderHistory],
-  step,
+  step,photoOutlines:photoFont.snapshot(),
   fields:Object.fromEntries(draftFields.map(id=>[id,$(id).type==='checkbox'?$(id).checked:$(id).value]))};
 }
 async function saveDraft(){
@@ -284,6 +289,7 @@ async function restoreDraft(){
    writeControls();
    source.value=record.source||NEUTRAL_MATERIAL;
    compile();
+   photoFont.restore(record.photoOutlines);
    showStep(record.step??1);
   }
  }catch(error){

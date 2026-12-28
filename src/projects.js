@@ -20,7 +20,7 @@ export function setupProjects({current, load, run, busy, setReadOnly, previewPos
   const select=el('project-list');
   const status=el('project-status');
   const headers=(revision,type)=>({'X-Studio-Session':session, 'X-Studio-Revision':String(revision), 'Content-Type':type});
-  let room, draft, pending=0, saving, syncing=false, switching=false, timer, error='';
+  let room, pending=0, saving, syncing=false, switching=false, timer, error='';
   let filesById={};
   let live=false, wake;
   const channel=liveChannel({
@@ -60,11 +60,11 @@ export function setupProjects({current, load, run, busy, setReadOnly, previewPos
   }
   function render() {
     selectCurrent();
-    el('project-create').hidden=!!room;
+    el('publish-version').disabled=!room;
     el('project-copy').hidden=!room;
     el('project-session').hidden=!room;
     el('scene-editor').classList.toggle('shared',!!room);
-    setReadOnly(!!room && (!live || !room.editing));
+    setReadOnly(!room || !live || !room.editing);
     if (!room) return;
     el('live-mode').textContent=!navigator.onLine?'Offline':!live?'Reconnecting…':pending?'Saving…':'Live';
     el('live-mode').dataset.live=String(live);
@@ -85,11 +85,10 @@ export function setupProjects({current, load, run, busy, setReadOnly, previewPos
 
   async function refresh() {
     const list=await (await request()).json();
-    select.replaceChildren(new Option('Local draft',''),...list.map(p=>new Option(label(p),p.id)));
+    select.replaceChildren(select.options[0],...list.map(p=>new Option(label(p),p.id)));
     selectCurrent();
   }
-  async function upload(id,revision,known) {
-    const {project,files}=current();
+  async function upload(id,revision,known,{project,files}=current()) {
     const scene=validateScene(project);
     checkAssets(scene,files);
     const zip=new JSZip();
@@ -118,8 +117,7 @@ export function setupProjects({current, load, run, busy, setReadOnly, previewPos
     await load(scene,next,!initial);
     filesById=doc.files;
   }
-  function enter(doc,local=current()) {
-    draft=local;
+  function enter(doc) {
     room=doc;
     filesById=doc.files;
     error='';
@@ -127,29 +125,25 @@ export function setupProjects({current, load, run, busy, setReadOnly, previewPos
     channel.open(base+'/'+room.id+'/live');
     render();
   }
-  async function switchScene(id) {
-    if (id===(room?.id ?? '')) return;
-    if (pending && room.editing) {
-      try { await flush(); }
-      catch (e) { if (id) throw e; }
-    }
-    if (pending && !confirm('Discard unsaved shared edits and switch scenes?')) return;
+  async function switchScene(id,source) {
+    if (!source && (!id || id===room?.id)) return;
+    if (pending && room.editing) await flush();
+    if (pending && !confirm('Discard unsaved shared edits and switch scenes?')) return false;
 
     // Keep the current scene and connection intact until the destination loads.
-    const local=draft ?? current();
-    show('Opening scene…');
-    const next=id ? await control(id,'sync') : null;
-    if (next) {
-      try { await display(next,true); }
-      catch (e) {
-        await control(id,'leave',next.revision).catch(()=>{});
-        throw e;
-      }
-    } else await load(local.project,local.files,false);
+    show(source?'Creating scene…':'Opening scene…');
+    const next=source ? await upload('',0,{},source) : await control(id,'sync');
+    try {
+      if (source) await load(source.project,source.files,false);
+      else await display(next,true);
+    } catch (e) {
+      await control(next.id,'leave',next.revision).catch(()=>{});
+      throw e;
+    }
 
     if (room) {
       const previous=room;
-      room=draft=null;
+      room=null;
       channel.close();
       clearTimeout(wake);
       clearTimeout(timer);
@@ -157,13 +151,8 @@ export function setupProjects({current, load, run, busy, setReadOnly, previewPos
       await control(previous.id,'leave',previous.revision).catch(()=>{});
       error='';
     }
-    if (next) enter(next,local);
-    else {
-      filesById={};
-      history.replaceState(null,'',location.pathname);
-      render();
-      show();
-    }
+    enter(next);
+    return true;
   }
   function change() {
     if (!room) return false;
@@ -240,10 +229,6 @@ export function setupProjects({current, load, run, busy, setReadOnly, previewPos
       finally { switching=false; }
     });
   }
-  el('project-create').onclick=task(async()=>{
-    show('Sharing your draft…');
-    enter(await upload('',0,{}));
-  });
   select.onchange=task(async()=>{
     try { await switchScene(select.value); }
     finally { selectCurrent(); }
@@ -271,6 +256,10 @@ export function setupProjects({current, load, run, busy, setReadOnly, previewPos
   render();
   return {
     change,
+    async create(project,files) {
+      try { return await switchScene(null,{project,files}); }
+      finally { show(error,!!error); }
+    },
     pose(id,transform) { if (room?.editing) channel.pose(id,transform); },
     refresh() { refresh().catch(e=>show(e.message,true)); },
     async restoreLink() {

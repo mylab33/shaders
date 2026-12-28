@@ -209,7 +209,6 @@ body.preview-expanded{overflow:hidden}
   #project-list{font-size:16px}
   #project-refresh{min-width:44px}
 }
-.scene-editor.shared .draft-only,.scene-editor.shared #shared-library{display:none}
 .scene-editor.viewing [inert]{opacity:.64}
 
 #live-mode{border:1px solid #66563c;background:#342d22;color:#ffd69d;border-radius:6px;padding:3px 7px;font-size:12px}

@@ -50,7 +50,7 @@ passenger view, starts loop playback from the beginning, and stops playback and 
 timeline when leaving fullscreen. It returns to the previous view mode on exit. Scrub or play to preview the motion;
 return the playhead to 0 to use the initial-transform gizmo.
 Prompt edits propose changes to the selected object for review before applying.
-The current scene draft is saved locally in IndexedDB.
+Static hosting saves the current scene locally in IndexedDB.
 
 The portable `.scene.zip` contains `manifest.json` (`shaderlab-scene` v2) and
 the assets under `assets/<id>.<extension>`. Positions are in meters in glTF's
@@ -87,7 +87,7 @@ without a quiet gap stay together.
 Static hosting keeps drafts in IndexedDB. In the authenticated studio,
 Scenes → Scene settings → Shared library publishes immutable snapshots
 including audio and other referenced assets. All studio users can open a
-copy. Refresh to see new snapshots. Local drafts are scoped to the account.
+copy. Refresh to see new snapshots.
 
 The default Docker target serves the static site. Build the shared studio
 with `docker build --target studio -t shaderlab-studio .`. CI publishes
@@ -100,8 +100,11 @@ The library accepts archives up to 193 MiB with a total limit of 4800 MiB.
 ### Live shared projects
 
 In Scenes, use the Scene dropdown above the preview to open a shared
-scene or return to your local draft. The refresh button updates the list.
-Share draft creates a separate project visible to everyone in the studio.
+scene. New scene, opening a snapshot copy and importing a scene ZIP each
+create a separate project visible to everyone in the studio. Edits save
+automatically. The refresh button updates the list. If a previous scene is
+stored on this device, download it from Scene settings and import its ZIP
+when you want to share it.
 Use Copy link to invite other studio users. Open the editing status to see
 who is connected. Passenger view is beside the timeline.
 
@@ -170,7 +173,7 @@ seconds and per-glyph phase offset in seconds. The clock is zero at speed zero,
 otherwise `(elapsed * speed + offset) % duration`. Ordinary glTF viewers use
 the PBR base color. ShaderLab restores the material on import. In Objects → Text
 → Embedded shaders, editing a source updates its uses within that object and
-the next GLB export. Source changes are saved with the scene draft.
+the next GLB export. Source changes are saved with the scene.
 
 ### Snow and Smoke
 
@@ -178,8 +181,7 @@ In Scenes → Objects, select an object and open Effect. Choose Snow or Smoke,
 then adjust color, size in meters, density (particle count), speed and local
 offset. Choose None to detach the effect. For an independent emitter, click Add object and choose
 Snow emitter or Smoke emitter.
-The local draft
-and scene ZIP keep these settings and the generated seed.
+The saved scene and scene ZIP keep these settings and the generated seed.
 
 Scene GLBs store emitters as nodes with the optional
 `VOXEN_particle_effect` extension (version 1). Color is sRGB, size is in

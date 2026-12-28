@@ -22,7 +22,7 @@
 <button id="workspace-material" type="button" aria-pressed="true">Materials</button>
 <button id="workspace-scene" type="button" aria-pressed="false">Scenes</button>
 <button id="workspace-audio" type="button" aria-pressed="false">Audio</button>
-<a href="./gallery/" target="_blank" rel="noopener">Gallery</a>
+<a href="./gallery/">Gallery</a>
 </nav><div class="grow"></div><span id="status" role="status">Initializing…</span>
 <button id="install-app" type="button" hidden>Install</button></header>
 <dialog id="install-help" aria-labelledby="install-title">
@@ -92,7 +92,7 @@
 </div>
 <button id="scene-global-sound-remove" type="button" hidden>Remove global sound</button>
 </fieldset>
-<p class="scene-hint draft-only">Draft saved locally.</p>
+<p class="scene-hint" id="scene-storage">Saved on this device.</p>
 </form>
 <fieldset id="shared-library" class="scene-section" hidden>
 <legend>Shared library</legend>
@@ -102,8 +102,9 @@
 <div class="toolbar"><button type="button" id="load-version" disabled>Open copy</button>
 <button type="button" id="refresh-library">Refresh</button></div>
 </fieldset>
-<button class="draft-only" id="scene-new" type="button">New scene</button>
-<button class="draft-only" type="button" data-file-input="scene-project-import">Open editable scene ZIP…</button>
+<button id="scene-new" type="button">New scene</button>
+<button type="button" data-file-input="scene-project-import">Open editable scene ZIP…</button>
+<button type="button" id="scene-recover" hidden>Download previous scene from this device</button>
 <input id="scene-project-import" type="file" hidden></section>
 <section data-section-panel="files" hidden>
 <button type="button" data-file-input="scene-font-file">Import font or font ZIP…</button>
@@ -113,7 +114,7 @@
 <button type="button" data-file-input="scene-import-shader">Import shader…</button>
 <input id="scene-import-shader" type="file" hidden>
 <button type="button" id="browse-shaders">Browse shaders…</button>
-<a href="./gallery/" target="_blank" rel="noopener">Open public gallery ↗</a>
+<a href="./gallery/">Open public gallery</a>
 <dialog id="shader-picker" aria-label="Shader gallery">
 <form method="dialog"><button>Close</button></form>
 <iframe title="Choose a shader"></iframe>
@@ -352,10 +353,10 @@
 <div id="scene-controls" class="toolbar" hidden>
 <div class="toolbar" id="project-picker" hidden>
 <label for="project-list">Scene</label>
-<select id="project-list"><option value="">Local draft</option></select>
+<select id="project-list"><option value="" disabled selected>Choose a scene…</option></select>
 <button type="button" id="project-refresh" aria-label="Refresh scenes" title="Refresh scenes">↻</button>
 </div>
-<button type="button" id="project-create" hidden class="scene-primary" title="Share this draft with everyone in the studio">Share draft</button>
+<button type="button" id="project-create" hidden class="scene-primary" title="Create a scene visible to everyone in the studio">New scene</button>
 <button type="button" id="project-copy" hidden>Copy link</button>
 <label class="check">Transform <select id="scene-transform">
 <option value="translate">Move</option><option value="rotate">Rotate</option><option value="scale">Scale</option>

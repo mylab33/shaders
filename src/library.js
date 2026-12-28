@@ -1,6 +1,6 @@
 import {buildSceneArchive, openScene} from './scene-project.js?v=motion-scale1';
 
-export function setupLibrary({run, current, replace, confirmReplaceDraft, report}) {
+export function setupLibrary({run, current, create, report}) {
   const el = id => document.getElementById(id);
   const versions = el('versions');
   async function request(path='',options={}) {
@@ -25,11 +25,11 @@ export function setupLibrary({run, current, replace, confirmReplaceDraft, report
     await refresh();
   });
   el('load-version').onclick = () => run(async () => {
-    if (!versions.value || !confirmReplaceDraft()) return;
+    if (!versions.value) return;
     const archive = await (await request('/'+versions.value)).blob();
     const imported = await openScene(archive);
-    await replace(imported.scene,imported.files);
-    report('Opened '+imported.scene.title+' as a local draft.');
+    if (!await create(imported.scene,imported.files)) return;
+    report('Opened '+imported.scene.title+' as a new shared scene.');
   });
   return refresh;
 }

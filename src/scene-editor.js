@@ -110,7 +110,8 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, ai, restore,
     files = used.files;
     suggestion = undefined;
     $('scene-proposal').hidden = true;
-    if (!collaboration?.change()) saveDraft();
+    if (collaboration) collaboration.change();
+    else saveDraft();
     sync(keyTime);
   }
 
@@ -639,7 +640,7 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, ai, restore,
   function confirmReplaceDraft() {
     const hasDraft = project.objects.length || project.assets.length || project.title !== 'Untitled scene' ||
       project.duration !== newScene().duration;
-    return !hasDraft || confirm('Replace the current draft? Save an editable scene ZIP first to keep a copy.');
+    return !hasDraft || confirm('Replace the current scene? Save an editable scene ZIP first to keep a copy.');
   }
 
   if (document.documentElement.dataset.account) {
@@ -666,8 +667,19 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, ai, restore,
         }
       }
     });
+    $('scene-storage').textContent='New scenes and imported copies are visible to everyone in the studio.';
+    $('scene-new').hidden=true;
+    $('project-create').hidden=false;
+    $('project-create').onclick=()=>run(async()=>{
+      const title=prompt('New shared scene name', 'Untitled scene')?.trim();
+      if (title) await collaboration.create({...newScene(),title:title.slice(0,100)},new Map());
+    });
+    $('scene-recover').onclick=()=>run(async()=>{
+      const previous=await restore();
+      if (previous) await exportScene(previous.project,previous.files);
+    });
     $('shared-library').hidden=false;
-    const refreshLibrary = setupLibrary({run, current:()=>({project,files}), replace, confirmReplaceDraft, report});
+    const refreshLibrary = setupLibrary({run, current:()=>({project,files}), create:collaboration.create, report});
     refreshLibrary().catch(reportError);
   }
   $('scene-new').onclick = () => {
@@ -676,8 +688,13 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, ai, restore,
   };
   bindUpload('scene-project-import', async file => {
     const imported = await openScene(file);
-    if (!confirmReplaceDraft()) return;
-    await replace(imported.scene, imported.files);
+    if (collaboration) {
+      if (!confirm('Create a shared scene visible to everyone in the studio?')) return;
+      if (!await collaboration.create(imported.scene,imported.files)) return;
+    } else {
+      if (!confirmReplaceDraft()) return;
+      await replace(imported.scene, imported.files);
+    }
     showSection('objects');
     await saveQueue;
     report(imported.scene.title + ' opened.');
@@ -915,12 +932,17 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, ai, restore,
     report('');
   };
 
-  async function restoreDraft() {
+  async function restoreScene() {
     if (restored) return;
+    if (collaboration) {
+      restored = true;
+      void restore().then(previous=>{ $('scene-recover').hidden=!previous; }).catch(reportError);
+      return collaboration.restoreLink();
+    }
     const draft = await restore();
     if (draft) await replace(draft.project, draft.files, false);
     restored = true;
-    await collaboration?.restoreLink();
+
   }
 
   sync();
@@ -930,7 +952,8 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, ai, restore,
       let failure;
       await run(async () => {
         try {
-          await restoreDraft();
+          await restoreScene();
+          if (collaboration && !panel.classList.contains("shared")) throw Error("Open or create a scene before attaching audio.");
           if (readOnly) throw Error('Request control in Scenes before attaching audio.');
           if (!confirm('Use this recording as the global sound for “'+project.title+'”? Any existing global track will be replaced.')) return;
           await attachGlobal(file);
@@ -950,7 +973,7 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, ai, restore,
       preview.setActive(value && !busy);
       if (!value) { pause(); return; }
       collaboration?.refresh();
-      if (!restored) void run(restoreDraft);
+      if (!restored) void run(restoreScene);
     },
     frame(delta) {
       if (playing) {

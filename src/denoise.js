@@ -31,7 +31,7 @@ export function setupAudio({attach}) {
   };
   const useInScene=file=>run(async()=>{
     const title=await attach(file);
-    if(title!==null) report('Added to “'+title+'”. Open Scenes to preview your draft.');
+    if(title!==null) report('Added to “'+title+'”. Open Scenes to preview your scene.');
   });
   const sounds=setupSounds({preview,run,attach:useInScene});
   const fileInput=el('voice-file'), reduce=el('voice-reduce');

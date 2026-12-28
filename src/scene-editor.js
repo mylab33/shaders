@@ -1,5 +1,5 @@
 import {setupProjects} from './projects.js';
-import {setupLibrary} from './library.js';
+import {sceneContext, proposeScene} from './scene-plan.js';
 import {loadCatalog, loadSource} from './shader-catalog.js?v=fresh1';
 import {convertShader} from './import-shader.js';
 import {restoreTemporalSettings} from './temporal.js?v=speed1';
@@ -106,6 +106,7 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, ai, restore,
 
   function commit(next, nextFiles = files, keyTime = time) {
     const used = pruneUnusedAssets(next, nextFiles, true);
+    discardScenePlan();
     project = used.scene;
     files = used.files;
     suggestion = undefined;
@@ -297,6 +298,7 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, ai, restore,
         group.hidden = !(group.dataset.sceneTypes ?? group.dataset.sceneType).split(' ').includes(object.type);
         for (const field of group.querySelectorAll('input,select,button')) field.disabled = group.hidden;
       }
+      objectInput('solid').checked = !!object.solid;
       const assetSelector = objectInput('asset');
       $('scene-asset-label').textContent = object.type === 'shape' ? 'Font' : 'Asset';
       const type = object.type === 'shape' ? 'alphabet' : object.type;
@@ -483,6 +485,7 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, ai, restore,
     let global;
     try { global = await preview.buildGlobalSound(next.globalSound, nextFiles.get(next.globalSound?.asset)); }
     catch (error) { entries.forEach(preview.disposal); throw error; }
+    discardScenePlan();
     preview.replace(entries);
     preview.setGlobalSound(global);
     selected = undefined;
@@ -518,7 +521,7 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, ai, restore,
     const next = validateScene(cleaned.scene);
     checkAssets(next, cleaned.files);
     const updated = next.objects.find(item => item.id === id);
-    if ('effect' in patch || patch.effectOffset || patch.shaderEdits || patch.geometry || 'shader' in patch || prior.asset !== updated.asset || prior.text !== updated.text || prior.shape !== updated.shape ||
+    if ('solid' in patch || 'effect' in patch || patch.effectOffset || patch.shaderEdits || patch.geometry || 'shader' in patch || prior.asset !== updated.asset || prior.text !== updated.text || prior.shape !== updated.shape ||
         String(prior.dimensions) !== String(updated.dimensions) || prior.sound?.asset !== updated.sound?.asset) {
       preview.insert(await preview.build(updated, cleaned.files.get(updated.asset), cleaned.files.get(updated.sound?.asset), next.assets.find(a => a.id === updated.asset)?.type));
     } else {
@@ -654,6 +657,7 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, ai, restore,
       async load(next, nextFiles, update) {
         const previous=selected, seconds=time, step=editingStep;
         await replace(next,nextFiles,false,update);
+        if (!update) $('scene-ai-mode').value='edit';
         preview.previewPose(null);
         if (update) {
           time=Math.min(seconds,project.duration);
@@ -668,19 +672,13 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, ai, restore,
       }
     });
     $('scene-storage').textContent='New scenes and imported copies are visible to everyone in the studio.';
+    $('scene-ai-mode').value='create';
     $('scene-new').hidden=true;
     $('project-create').hidden=false;
     $('project-create').onclick=()=>run(async()=>{
       const title=prompt('New shared scene name', 'Untitled scene')?.trim();
       if (title) await collaboration.create({...newScene(),title:title.slice(0,100)},new Map());
     });
-    $('scene-recover').onclick=()=>run(async()=>{
-      const previous=await restore();
-      if (previous) await exportScene(previous.project,previous.files);
-    });
-    $('shared-library').hidden=false;
-    const refreshLibrary = setupLibrary({run, current:()=>({project,files}), create:collaboration.create, report});
-    refreshLibrary().catch(reportError);
   }
   $('scene-new').onclick = () => {
     if (!confirmReplaceDraft()) return;
@@ -767,9 +765,11 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, ai, restore,
       return {effect:{...object.effect,[key]:key==='color'?field.value:field.valueAsNumber}};
     }
     const field = objectInput(name);
+    if (name==='solid') return {solid:field.checked};
     if (field?.dataset.geometry) {
       const value = field.type === 'number' ? field.valueAsNumber : field.type === 'checkbox' ? field.checked : field.value;
       const geometry = {...object.geometry,[name]:value};
+      if (object.geometry?.extrusion==='Shadow' && ['back','side'].includes(name)) return {geometry};
       if (['front','back','side'].includes(name)) return {geometry, shader:undefined, shaderAsset:undefined};
       return {geometry};
     }
@@ -809,7 +809,7 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, ai, restore,
       await changeObject(object.id, patch, files, project.assets, Number.isFinite(keyTime) ? keyTime : time);
       report('Object saved.');
     };
-    if (['shape','text','asset','dimensions','geometry','effect','effectOffset'].some(name => Object.hasOwn(patch,name))) void run(apply, true);
+    if (['solid','shape','text','asset','dimensions','geometry','effect','effectOffset'].some(name => Object.hasOwn(patch,name))) void run(apply, true);
     else void apply().catch(reportError);
   }
   form.onchange = event => saveObjectProperty(event.target);
@@ -900,6 +900,55 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, ai, restore,
     if (!playing && currentObject()) loadKey(currentObject(), Math.min(project.duration, Math.round(time * 100) / 100));
   };
 
+  let pendingScene;
+  function discardScenePlan() {
+    pendingScene=undefined;
+    $('scene-ai-review').hidden=true;
+  }
+  $('scene-ai-cancel').onclick=discardScenePlan;
+  $('scene-ai-direction').oninput=discardScenePlan;
+  $('scene-ai-mode').onchange=discardScenePlan;
+  $('scene-ai-ask').onclick=async () => {
+    const direction=$('scene-ai-direction').value.trim();
+    const create=$('scene-ai-mode').value==='create';
+    if (!direction) return report('Describe the scene first.',true);
+    if (!create && readOnly) return report('Open a scene and request control to edit it.',true);
+    const state=project;
+    discardScenePlan();
+    $('scene-ai-ask').disabled=true;
+    report('Preparing a scene proposal…');
+    try {
+      const plan=await ai.suggestScene(sceneContext(state,create),direction);
+      if (!plan) return report('');
+      if (project!==state || direction!==$('scene-ai-direction').value.trim() || create!==($('scene-ai-mode').value==='create'))
+        throw Error('Scene or direction changed. Request a new proposal.');
+      pendingScene={state,create,next:proposeScene(state,create,plan)};
+      $('scene-ai-plan').textContent=JSON.stringify(plan,null,2);
+      $('scene-ai-apply').textContent=create ? (collaboration?'Create shared scene':'Replace local scene') : 'Apply edits';
+      $('scene-ai-review').hidden=false;
+      report('Review the proposed changes.');
+    } catch (error) { reportError(error); }
+    finally { $('scene-ai-ask').disabled=false; }
+  };
+  $('scene-ai-apply').onclick=()=>run(async()=>{
+    if (!pendingScene || pendingScene.state!==project) throw Error('Scene changed. Request a new proposal.');
+    const {create,next}=pendingScene;
+    if (!create && readOnly) throw Error('Request control to edit this scene.');
+    if (create && collaboration) {
+      const used=pruneUnusedAssets(next,files);
+      // Verify font coverage and models before creating a shared project.
+      const entries=await buildEntries(used.scene,used.files);
+      entries.forEach(preview.disposal);
+      if (!await collaboration.create(used.scene,used.files)) return;
+    } else {
+      if (create && !confirmReplaceDraft()) return;
+      await replace(next,files);
+    }
+    discardScenePlan();
+    $('scene-ai-mode').value='edit';
+    report('Scene applied.');
+  });
+
   $('scene-ask').onclick = async () => {
     const object = project.objects.find(item => item.id === selected);
     const direction = $('scene-instruction').value.trim();
@@ -936,7 +985,6 @@ export function initSceneEditor({canvas, checkShader, makeMaterial, ai, restore,
     if (restored) return;
     if (collaboration) {
       restored = true;
-      void restore().then(previous=>{ $('scene-recover').hidden=!previous; }).catch(reportError);
       return collaboration.restoreLink();
     }
     const draft = await restore();

@@ -57,6 +57,7 @@ const geometryLimits = {
   taperScale:[20,180],
   taperCurve:[.35,3],
   sweepDistance:[0,2],
+  shadowX:[-80,80], shadowY:[-80,80],
   sweepAngle:[-360,360],
   stepCount:[2,9],
   stepShrink:[2,22],
@@ -69,7 +70,7 @@ const geometryLimits = {
 function validateGeometry(input) {
   const geometry = {};
   if (input.extrusion !== undefined) {
-    if (!['Flat','Linear','Bevel','Inflated','Twist','Outline','Taper','Sweep','Stepped','Layered','Fluted','Balloon'].includes(input.extrusion))
+    if (!['Flat','Linear','Bevel','Inflated','Twist','Outline','Taper','Shadow','Sweep','Stepped','Layered','Fluted','Balloon'].includes(input.extrusion))
       throw Error('Invalid extrusion mode.');
     geometry.extrusion = input.extrusion;
   }
@@ -126,6 +127,7 @@ export function validateScene(scene) {
       rotation:vector(item.rotation, -360000, 360000), scale:vector(item.scale, .001, 1000), start, end};
     if (type === 'shape') {
       if (typeof color !== 'string' || !/^#[0-9a-f]{6}$/i.test(color)) throw Error('Invalid shape color.');
+      if (item.solid === true) object.solid = true;
       object.color = color;
       object.shape = item.shape === 'rectangle' ? 'square' : item.shape;
       if (!SHAPES.includes(object.shape)) throw Error('Invalid object shape.');

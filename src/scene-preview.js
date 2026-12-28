@@ -222,7 +222,7 @@ export function createScenePreview({canvas, checkShader, makeMaterial, onSelect,
       if (char.trim()) {
         const geometry = buildGeometry(font,char,settings);
         const colors = [settings.front,settings.back,settings.side];
-        const materials = colors.map((color,face) => shader
+        const materials = colors.map((color,face) => shader && (settings.extrusion!=='Shadow' || face===0)
           ? makeMaterial(shader.source,{...settings,...shader},face,settings.previewEdges)
           : new THREE.MeshStandardMaterial({color,side:THREE.DoubleSide}));
         const mesh = new THREE.Mesh(geometry,materials);
@@ -234,8 +234,9 @@ export function createScenePreview({canvas, checkShader, makeMaterial, onSelect,
             new THREE.LineBasicMaterial({color:settings.previewEdgeColor ?? '#9ce7e1'})));
         }
         if (shader) {
-          for (const material of materials) describeMaterial(material,shader.source,shader,index,characters.length,char);
-          animated.push({index,char,materials});
+          const surfaces = materials.filter(material=>material.isShaderMaterial);
+          for (const material of surfaces) describeMaterial(material,shader.source,shader,index,characters.length,char);
+          animated.push({index,char,materials:surfaces});
         }
       }
       x += (glyph.advanceWidth ?? font.unitsPerEm) / font.unitsPerEm;
@@ -264,7 +265,7 @@ export function createScenePreview({canvas, checkShader, makeMaterial, onSelect,
         const geometry = object.shape === 'cylinder'
           ? new THREE.CylinderGeometry(.5, .5, 1, 48).scale(w, h, d)
           : new THREE.BoxGeometry(w, h, d);
-        entry.shape = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({color:object.color, wireframe:true, transparent:true, opacity:.3, depthWrite:false}));
+        entry.shape = new THREE.Mesh(geometry, object.solid ? new THREE.MeshStandardMaterial({color:object.color}) : new THREE.MeshBasicMaterial({color:object.color, wireframe:true, transparent:true, opacity:.3, depthWrite:false}));
         local.add(entry.shape);
         if (object.asset && object.text.trim()) {
           entry.text = new THREE.Group();
@@ -476,7 +477,7 @@ export function createScenePreview({canvas, checkShader, makeMaterial, onSelect,
         group.scale.fromArray(intrinsic.scale);
         const visible = local >= 0 && (object.end === null || time <= object.end);
         root.visible = !previewTiming || visible;
-        if (shape) shape.visible = !passenger && !playing;
+        if (shape) shape.visible = object.solid || (!passenger && !playing);
         entry.mixer?.setTime(Math.max(0,local));
         for (const {mesh,effect} of entry.particles ?? []) mesh.material.uniforms.clock.value=Math.max(0,time)*effect.speed;
         entry.imported?.animate(time);

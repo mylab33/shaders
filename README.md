@@ -41,8 +41,11 @@ See the VXA v1 specification in docs/voxen-alphabet-v1.md.
 Open **Scenes** and use the current alphabet or import a VXA ZIP. Add an object
 and choose its shape (1 m cube or cylinder Ø 1 m × 2 m).
 Set dimensions in meters and fit shader alphabet text across the full width and
-height of the object. Shapes are wireframe guides in the editor and invisible
-in passenger view and during playback; only the text is rendered.
+height of the object. Shapes default to wireframe guides that disappear during
+playback. Enable **Show solid shape in playback** for visible volumes and GLB
+export. For font text, **Shadow · Ombrage** offsets the back face by depth
+times the tangent of each tilt angle (−80° to 80°). A shader covers the
+front while the side and back colors control the shadow.
 Self-contained GLB models are available. Scene settings provide a non-positional
 global sound with volume and loop controls. Local sound is an object property,
 not a separate object. Only assets referenced by objects or the global sound
@@ -99,10 +102,12 @@ sounds. The minimum pause starts at 160 ms. Shorten it to split closer
 sounds or lengthen it to keep a phrase together. Sounds that overlap
 without a quiet gap stay together.
 
-Static hosting keeps drafts in IndexedDB. In the authenticated studio,
-Scenes → Scene settings → Shared library publishes immutable snapshots
-including audio and other referenced assets. All studio users can open a
-copy. Refresh to see new snapshots.
+Static hosting keeps drafts in IndexedDB. In **Scene settings → Scene with AI**,
+choose creation or editing, describe the scene and review the proposed JSON
+before applying it. OpenAI receives the direction, scene properties and available
+font and model names. Asset bytes, audio and shader sources stay out of the
+request. Import fonts first for text. Creating replaces the local draft after
+confirmation or creates a separate project in the shared studio.
 
 The default Docker target serves the static site (`ghcr.io/mylab33/shaders:latest`). Build the shared studio
 with `docker build --target studio -t shaderlab-studio .`. CI publishes
@@ -116,11 +121,9 @@ The library accepts archives up to 193 MiB with a total limit of 4800 MiB.
 ### Live shared projects
 
 In Scenes, use the Scene dropdown above the preview to open a shared
-scene. New scene, opening a snapshot copy and importing a scene ZIP each
-create a separate project visible to everyone in the studio. Edits save
-automatically. The refresh button updates the list. If a previous scene is
-stored on this device, download it from Scene settings and import its ZIP
-when you want to share it.
+scene. New scenes and ZIP imports from **Files** create separate projects
+visible to everyone in the studio. Edits save automatically. The refresh
+button updates the list.
 Use Copy link to invite other studio users. Open the editing status to see
 who is connected. Passenger view is beside the timeline.
 
@@ -138,7 +141,7 @@ The single-process server stores the latest project revision and its
 assets under /data/projects. Assets are reused across edits. There is
 no automatic revision history. Keep ZIP backups for milestones.
 Session ownership is in memory and resets on restart. Keep one replica
-and one server process. Existing published snapshots remain available.
+and one server process. Existing snapshots remain stored on the server.
 
 ### Install on mobile
 
@@ -173,7 +176,14 @@ package, not a glTF extension. The native Voxen importer is future work.
 GLSL ES 3.0 WebGL2 is not directly equivalent to Vulkan GLSL.
 
 ## Standalone texture mode
-Choose Texture at the start. Preview on plane, sphere, cube or cylinder. Export GLSL, a 1024px PNG snapshot, or VXMAT v1 ZIP (manifest.json, materials/surface.glsl, materials/parameters.json). Import VXMAT or GLSL in either mode. Seamless is an AI instruction, not a mathematical guarantee.
+**Materials → Texture** supports a base shader and two additional layers.
+Select a layer before importing, generating or editing GLSL. Layers share
+color and time controls. Each has opacity and upper layers offer Normal,
+Add, Multiply and Screen. Use `texture(iChannel0, uv)` to read the raw base
+or `texture(iChannel1, uv)` in layer 3 to read layer 2. Sampling evaluates
+the earlier shader again at that UV. No feedback or external textures are
+available. The local draft keeps editable layers and GLSL export combines them
+into one material.
 
 ## Unified sessions
 Texture → Refine → Alphabet → Extrusion → Export Full. Sessions are stored in browser IndexedDB; each page load starts a new session. The full VXA ZIP contains the font, all glyph GLBs, shared GLSL and material parameters. API credentials are not stored in session records.

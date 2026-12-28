@@ -40,7 +40,14 @@
 <div class="toolbar"><button type="submit">Connect</button><button type="button" id="key-skip">Cancel</button></div><p id="key-message" role="status"></p></form></dialog>
 <main><section class="editor" id="material-editor">
 <nav id="steps" aria-label="Creation"><button data-step="1">1 · Texture</button><button data-step="3">2 · Refine</button><button data-step="4">3 · Export</button></nav>
-<section class="step-panel" data-panel="1" hidden><h2 id="material-heading">Texture</h2><details><summary>Import external shader</summary><button type="button" data-file-input="material-file">Import GLSL, VXMAT or ShaderLab ZIP…</button><input id="material-file" type="file" hidden><label>Paste GLSL or Shadertoy source<textarea id="external-source" rows="8" spellcheck="false"></textarea></label><button id="import-paste" type="button">Convert and import</button><p id="import-status" role="status"></p></details>
+<section class="step-panel" data-panel="1" hidden><h2 id="material-heading">Texture</h2>
+<fieldset id="texture-layers" class="scene-section"><legend>Shader layers</legend>
+<div class="toolbar"><select id="layer-select" aria-label="Active layer"></select><button id="layer-add" type="button">+ Layer</button><button type="button" id="layer-remove">Remove</button></div>
+<label>Blend<select id="layer-blend"><option value="normal">Normal</option><option value="add">Add</option><option value="multiply">Multiply</option><option value="screen">Screen</option></select></label>
+<label>Opacity <output id="layer-value" for="layer-opacity">100%</output><input id="layer-opacity" type="range" min="0" max="100" value="100"></label>
+<small id="layer-help"></small>
+</fieldset>
+<details><summary>Import external shader</summary><button type="button" data-file-input="material-file">Import GLSL, VXMAT or ShaderLab ZIP…</button><input id="material-file" type="file" hidden><label>Paste GLSL or Shadertoy source<textarea id="external-source" rows="8" spellcheck="false"></textarea></label><button id="import-paste" type="button">Convert and import</button><p id="import-status" role="status"></p></details>
 <div id="texture-editor" style="display:grid;gap:13px"><label>Base color <input id="base-color" type="color" value="#bcbcbc"></label><label>Palette <select id="palette"><option>Neutral</option><option>Warm</option><option>Cool</option><option>Monochrome</option><option>Vibrant</option></select></label>
 <label>Style <select id="texture-style"><option>Neutral</option><option>Organic</option><option>Geometric</option><option>Metallic</option><option>Neon</option><option>Stone</option></select></label>
 <button type="button" data-file-input="reference-file" aria-describedby="reference-status">Choose reference image…</button><input id="reference-file" type="file" hidden>
@@ -95,19 +102,20 @@
 </fieldset>
 <p class="scene-hint" id="scene-storage">Saved on this device.</p>
 </form>
-<fieldset id="shared-library" class="scene-section" hidden>
-<legend>Shared library</legend>
-<p class="scene-hint">Everyone in this studio can open published scenes, including their sounds and assets. Each publication creates a new copy.</p>
-<button type="button" class="scene-primary" id="publish-version">Publish snapshot</button>
-<label>Snapshots<select id="versions"><option>Refresh to load scenes</option></select></label>
-<div class="toolbar"><button type="button" id="load-version" disabled>Open copy</button>
-<button type="button" id="refresh-library">Refresh</button></div>
+<fieldset class="scene-section">
+<legend>Scene with AI</legend>
+<label>Action<select id="scene-ai-mode"><option value="edit">Edit current scene</option><option value="create">Create new scene</option></select></label>
+<label>Direction<textarea id="scene-ai-direction" rows="4" maxlength="2000" placeholder="Build a snowy forest with a small red cabin…"></textarea></label>
+<p class="scene-hint">Sends your direction, scene properties and asset names to OpenAI. Files stay in ShaderLab.</p>
+<button type="button" class="scene-primary" id="scene-ai-ask">Suggest scene</button>
+<div id="scene-ai-review" hidden><pre id="scene-ai-plan"></pre>
+<div class="toolbar"><button type="button" id="scene-ai-apply">Apply</button><button type="button" id="scene-ai-cancel">Discard</button></div></div>
 </fieldset>
 <button id="scene-new" type="button">New scene</button>
-<button type="button" data-file-input="scene-project-import">Open editable scene ZIP…</button>
-<button type="button" id="scene-recover" hidden>Download previous scene from this device</button>
-<input id="scene-project-import" type="file" hidden></section>
+</section>
 <section data-section-panel="files" hidden>
+<button type="button" data-file-input="scene-project-import">Import scene ZIP…</button>
+<input id="scene-project-import" type="file" hidden>
 <button type="button" data-file-input="scene-font-file">Import font or font ZIP…</button>
 <input id="scene-font-file" type="file" hidden>
 <button type="button" data-file-input="scene-model-import">Import GLB…</button>
@@ -151,6 +159,7 @@
 <label>End (s) <input name="end" type="number" min="0" step="any" placeholder="Until end"></label>
 </div>
 <div id="scene-base-scale"></div>
+<label data-scene-type="shape" class="check"><input name="solid" type="checkbox"> Show solid shape in playback</label>
 <label data-scene-type="shape">Color <input name="color" type="color"></label>
 </section>
 <section class="scene-step-panel" data-scene-panel="2" hidden>
@@ -178,7 +187,7 @@
 </fieldset>
 <fieldset id="scene-geometry" hidden><legend>Text geometry</legend>
 <label>Shader <select id="scene-text-shader"></select></label>
-<label>Extrusion <select name="extrusion" data-geometry="extrusion"><option>Flat</option><option>Linear</option><option>Bevel</option><option>Inflated</option><option>Twist</option><option>Outline</option><option>Taper</option><option>Sweep</option><option>Stepped</option><option>Layered</option><option>Fluted</option><option>Balloon</option></select></label>
+<label>Extrusion <select name="extrusion" data-geometry="extrusion"><option>Flat</option><option>Linear</option><option>Bevel</option><option>Inflated</option><option>Twist</option><option>Outline</option><option>Taper</option><option>Sweep</option><option value="Shadow">Shadow · Ombrage</option><option>Stepped</option><option>Layered</option><option>Fluted</option><option>Balloon</option></select></label>
 <div class="parameters"><label data-for="depth">Depth <input name="depth" data-geometry="depth" type="number" min=".001" max="2" step=".001" value=".10"></label>
 <label data-for="bevel">Bevel <input name="bevel" data-geometry="bevel" type="number" min="0" max=".2" step=".005" value=".04"></label>
 <label data-for="radius">Radius <input name="radius" data-geometry="radius" type="number" min=".002" max=".4" step=".005" value=".06"></label>
@@ -187,6 +196,8 @@
 
 <label data-modes="Taper">Back scale (%) <input name="taperScale" data-geometry="taperScale" type="number" min="20" max="180" step="5" value="60"></label>
 <label data-modes="Taper">Taper curve <input name="taperCurve" data-geometry="taperCurve" type="number" min=".35" max="3" step=".05" value="1"></label>
+<label data-modes="Shadow">Tilt X (°) <input name="shadowX" data-geometry="shadowX" type="number" min="-80" max="80" step="1"></label>
+<label data-modes="Shadow">Tilt Y (°) <input name="shadowY" data-geometry="shadowY" type="number" min="-80" max="80" step="1"></label>
 <label data-modes="Sweep">Sweep distance <input name="sweepDistance" data-geometry="sweepDistance" type="number" min="0" max="2" step=".01" value=".24"></label>
 <label data-modes="Sweep">Sweep direction (°) <input name="sweepAngle" data-geometry="sweepAngle" type="number" min="-360" max="360" step="5" value="0"></label>
 <label data-modes="Stepped">Steps <input name="stepCount" data-geometry="stepCount" type="number" min="2" max="9" step="1" value="4"></label>

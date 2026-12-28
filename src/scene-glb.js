@@ -116,7 +116,7 @@ export async function buildSceneGLB(project, entries) {
   try {
     for (const object of project.objects) {
       const entry = entries.get(object.id);
-      const source = object.type === 'model' ? entry.local.children[0] : entry.text;
+      const source = object.type === 'model' ? entry.local.children[0] : entry.text ?? (object.solid ? entry.shape : undefined);
       if (!source && !entry.effectNode) continue;
       const content = source ? clone(source) : new THREE.Group();
       if (entry.modelClip) addImportedMotion(source,content,entry.modelClip,object.start,project.duration,tracks);
@@ -134,6 +134,7 @@ export async function buildSceneGLB(project, entries) {
       root.quaternion.fromArray(rotation(object.rotation,true));
       root.scale.fromArray(object.scale);
       local.add(content);
+      if (entry.text && object.solid) local.add(entry.shape.clone());
       if (entry.effectNode) local.add(entry.effectNode.clone(false));
       root.add(local);
       scene.add(root);

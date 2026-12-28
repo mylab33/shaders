@@ -126,3 +126,13 @@ test('preview outlines preserve the counter and both rims without triangulation 
  roundedEdges.dispose();
  balloon.dispose();
 });
+
+test('Shadow offsets the back cap independently on each axis without scaling it',()=>{
+ const geometry=buildGeometry(font,'O',{...settings,extrusion:'Shadow',shadowX:45,shadowY:-30});
+ const front=capBounds(geometry,0),back=capBounds(geometry,1);
+ for(const bound of ['min','max']){
+  approximately(back[bound].x-front[bound].x,settings.depth);
+  approximately(back[bound].y-front[bound].y,-settings.depth/Math.sqrt(3));
+ }
+ geometry.dispose();
+});

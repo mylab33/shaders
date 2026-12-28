@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
-export const PROFILE_MODES=['Taper','Sweep','Stepped','Layered','Fluted','Balloon'];
+export const PROFILE_MODES=['Taper','Shadow','Sweep','Stepped','Layered','Fluted','Balloon'];
 
 function bounded(value,min,max) {
   return THREE.MathUtils.clamp(value,min,max);
@@ -124,6 +124,8 @@ export function buildProfileGeometry(shapes,settings,depth,curveSegments) {
   let geometry=extrude(sections,depth,curveSegments,steps);
   if(mode==='Balloon')geometry=splitCaps(geometry);
   const position=geometry.getAttribute('position');
+  const tilt = angle => depth*Math.tan(THREE.MathUtils.degToRad(bounded(angle,-80,80)));
+  const shadowX=tilt(settings.shadowX),shadowY=tilt(settings.shadowY);
   const sweepAngle=THREE.MathUtils.degToRad(bounded(settings.sweepAngle,-360,360));
   const sweepDistance=bounded(settings.sweepDistance,0,2);
   const sweepX=Math.cos(sweepAngle)*sweepDistance,sweepY=Math.sin(sweepAngle)*sweepDistance;
@@ -141,6 +143,10 @@ export function buildProfileGeometry(shapes,settings,depth,curveSegments) {
     switch(mode){
       case 'Taper':
         scale=THREE.MathUtils.lerp(1,backScale,t**taperCurve);
+        break;
+      case 'Shadow':
+        offsetX=shadowX*t;
+        offsetY=shadowY*t;
         break;
       case 'Sweep':
         offsetX=sweepX*t*t;

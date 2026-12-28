@@ -60,7 +60,6 @@ export function setupProjects({current, load, run, busy, setReadOnly, previewPos
   }
   function render() {
     selectCurrent();
-    el('publish-version').disabled=!room;
     el('project-copy').hidden=!room;
     el('project-session').hidden=!room;
     el('scene-editor').classList.toggle('shared',!!room);

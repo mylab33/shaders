@@ -1,11 +1,12 @@
 // Convert single-pass screen shaders to a portable UV material.
-export function convertShader(input){
+export function convertShader(input,layer=0){
  let code=input.replace(/^\uFEFF/,'').trim();
  const clean=s=>s.replace(/\/\*[\s\S]*?\*\//g,'').replace(/\/\/[^\n]*/g,'');
  if(/\bvec4\s+material\s*\(/.test(clean(code)))return {code,format:'ShaderLab'};
  const toy=/\bvoid\s+mainImage\s*\(/.test(clean(code));
  if(!toy&&!/\bvoid\s+main\s*\(/.test(clean(code)))throw Error('No material(), main() or mainImage() entry point found.');
- if(/\b(?:iChannel\w*|sampler\w*|texture(?:2D|Cube|Lod|Grad|Size)?|texelFetch|iFrame|iDate|iSampleRate|iTimeDelta|iFrameRate|dFdx|dFdy|fwidth)\b/.test(clean(code)))throw Error('External textures, frame-dependent inputs and derivatives are not supported by portable materials.');
+ const portable=clean(code).replace(/\btexture(?:2D)?\s*\(\s*iChannel([01])\s*,/g,(call,n)=>Number(n)<layer?'(':call);
+ if(/\b(?:iChannel\w*|sampler\w*|texture(?:2D|Cube|Lod|Grad|Size)?|texelFetch|iFrame|iDate|iSampleRate|iTimeDelta|iFrameRate|dFdx|dFdy|fwidth)\b/.test(portable))throw Error('External textures, frame-dependent inputs and derivatives are not supported by portable materials.');
  code=code.replace(/^\s*#version[^\n]*$/gm,'').replace(/^\s*#ifdef\s+GL_ES\s*\n([\s\S]*?)^\s*#endif\s*$/gm,'$1').replace(/^\s*precision\s+\w+\s+\w+\s*;/gm,'');
  code=code.replace(/\buniform\s+(?:(?:lowp|mediump|highp)\s+)?(?:vec[234]|float)\s+(?:u_resolution|u_mouse|u_time|iResolution|iTime|iMouse)\s*;/g,'');
  if(/\buniform\b/.test(clean(code)))throw Error('Unsupported custom uniforms. Convert them to constants or host material parameters.');

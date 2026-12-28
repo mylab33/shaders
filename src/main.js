@@ -1,3 +1,4 @@
+import {composeLayers} from './layers.js';
 import {setupFonts} from './fonts.js';
 import {setupAudio} from './denoise.js';
 import {fragment, makeMaterial} from './shader-material.js';
@@ -19,6 +20,8 @@ for(const button of document.querySelectorAll('[data-file-input]')){
 const status=$('status'),source=$('source'),sourceRefine=$('source-refine');
 const errors=$('errors'),errorsRefine=$('errors-refine');
 let settings={...DEFAULT_SETTINGS};
+const newLayer=()=>({source:NEUTRAL_MATERIAL,blend:'normal',opacity:100,history:[]});
+let layers=[newLayer()],layerIndex=0;
 let activeSource=NEUTRAL_MATERIAL,activeMaterials=[],mesh=null,step=0,clock=0,previous=performance.now();
 source.value=NEUTRAL_MATERIAL;sourceRefine.value=source.value;
 
@@ -78,9 +81,10 @@ function updateUniforms(){
 }
 function compile(){
  try{
-   checkShader(source.value);
-   const materials=[0,1,2].map(index=>makeMaterial(source.value,settings,index,false)),old=activeMaterials;
-   activeMaterials=materials;activeSource=source.value;updateUniforms();
+   const code=combined(source.value);
+   checkShader(code);
+   const materials=[0,1,2].map(index=>makeMaterial(code,settings,index,false)),old=activeMaterials;
+   activeMaterials=materials;activeSource=source.value;layers[layerIndex].source=activeSource;updateUniforms();
    if(mesh)mesh.material=materials[0];
    old.forEach(m=>m.dispose());
    errors.textContent='';errorsRefine.textContent='';
@@ -105,7 +109,6 @@ for(const editor of [source,sourceRefine])editor.addEventListener('keydown',e=>{
  editor.setRangeText('  ',editor.selectionStart,editor.selectionEnd,'end');
  editor.dispatchEvent(new Event('input'));
 });
-compile();
 
 const controls={'base-color':'baseColor',palette:'palette','texture-style':'style','texture-scale':'scale',
  speed:'speed',duration:'duration','phase-mode':'phaseMode'};
@@ -179,15 +182,69 @@ function frame(now){
 requestAnimationFrame(frame);
 const shaderHistory=[];
 const undo=$('undo-refine');
-function rememberShader(code){if(code!==activeSource){try{checkShader(code);shaderHistory.push(code);if(shaderHistory.length>50)shaderHistory.shift();undo.disabled=false;}catch{}}}
+function rememberShader(code){if(code!==activeSource){try{checkShader(combined(code));shaderHistory.push(code);if(shaderHistory.length>50)shaderHistory.shift();undo.disabled=false;}catch{}}}
 undo.onclick=()=>{if(!shaderHistory.length||document.querySelector('[aria-busy=true]'))return;source.value=shaderHistory.pop();compile();undo.disabled=!shaderHistory.length;};
 const ai=initAI({source,errors,compile,onBeforeChange:rememberShader,configuration:()=>({...settings,temporal:temporalContract(settings),mode:'texture',seamless:settings.seamless===true,previewShape:'Plane',
  referenceUsed:Boolean($('reference-preview').src)}),
  onSuccess:()=>{sourceRefine.value=source.value;showStep(3);scheduleSave();}});
+function combined(code) {
+ return composeLayers(layers.map((layer,i)=>i===layerIndex ? {...layer,source:code} : layer));
+}
+function displayLayer(){
+ const layer=layers[layerIndex];
+ $('layer-select').replaceChildren(...layers.map((_,i)=>new Option('Layer '+(i+1)+(i===0?' · Base':''),i)));
+ $('layer-select').value=layerIndex;
+ $('layer-add').disabled=layers.length===3;
+ $('layer-remove').disabled=layers.length===1;
+ $('layer-blend').disabled=layerIndex===0;
+ $('layer-blend').value=layerIndex===0?'normal':layer.blend;
+ $('layer-opacity').value=layer.opacity;
+ $('layer-value').textContent=layer.opacity+'%';
+ $('layer-help').textContent=layerIndex===0 ? 'Add up to two layers above the base. Import and AI target the selected layer.' :
+  'Sample earlier layers with texture(iChannel0, uv)'+(layerIndex===2?' or texture(iChannel1, uv)':'')+'. Color and animation controls are shared.';
+ source.value=sourceRefine.value=layer.source;
+ shaderHistory.splice(0,shaderHistory.length,...layer.history);
+ undo.disabled=!shaderHistory.length;
+ compile();
+}
+function switchLayers(action){
+ if(document.querySelector('[aria-busy=true]')){ $('layer-select').value=layerIndex;return; }
+ clearTimeout(compileTimer);
+ ++materialImportRequest;
+ Object.assign(layers[layerIndex],{source:source.value,history:[...shaderHistory]});
+ if(action()===false)return;
+ displayLayer();
+ scheduleSave();
+}
+$('layer-select').onchange=e=>switchLayers(()=>{layerIndex=Number(e.target.value);});
+$('layer-add').onclick=()=>switchLayers(()=>{
+ if(layers.length<3){
+  layers.push({...newLayer(),opacity:50});
+  layerIndex=layers.length-1;
+ }
+});
+$('layer-remove').onclick=()=>switchLayers(()=>{
+ if(layers.length>1){
+  if(layers.slice(layerIndex+1).some(l=>/\biChannel[01]\b/.test(l.source))){
+   announce('Remove channel references in later layers before removing this layer.',true);
+   return false;
+  }
+  layers.splice(layerIndex,1);
+  layerIndex=Math.min(layerIndex,layers.length-1);
+  layers[0].blend='normal';
+ }
+});
+$('layer-blend').onchange=e=>{layers[layerIndex].blend=e.target.value;compile();};
+$('layer-opacity').oninput=e=>{
+ layers[layerIndex].opacity=e.target.valueAsNumber;
+ $('layer-value').textContent=e.target.value+'%';
+ clearTimeout(compileTimer);compileTimer=setTimeout(compile,80);
+};
 function currentShader(){
- checkShader(source.value);
+ const code=combined(source.value);
+ checkShader(code);
  readControls();
- return {source:source.value, baseColor:settings.baseColor, scale:settings.scale, speed:settings.speed,
+ return {source:code, baseColor:settings.baseColor, scale:settings.scale, speed:settings.speed,
   duration:settings.duration,phaseMode:settings.phaseMode,phaseSpread:settings.phaseSpread,side:settings.side};
 }
 $('export-all').onclick=()=>{
@@ -212,7 +269,7 @@ $('material-file').onchange=async e=>{
  try{
   const material=await readMaterialFile(file);
   if(!isCurrent())return;
-  const converted=convertShader(material.source);checkShader(converted.code);
+  const converted=convertShader(material.source,layerIndex);checkShader(combined(converted.code));
   const params=material.settings;
   for(const key of ['baseColor','palette','style','scale','duration','phaseMode','phaseSpread','front','back','side']){
    if(typeof params[key]===typeof settings[key])settings[key]=params[key];
@@ -231,7 +288,7 @@ $('material-file').onchange=async e=>{
 };
 $('import-paste').onclick=async()=>{
  ++materialImportRequest;
- try{const result=convertShader($('external-source').value);checkShader(result.code);const old=activeSource;source.value=result.code;compile();rememberShader(old);showStep(3);scheduleSave();$('import-status').textContent=result.format+' imported successfully.';}
+ try{const result=convertShader($('external-source').value,layerIndex);checkShader(combined(result.code));const old=activeSource;source.value=result.code;compile();rememberShader(old);showStep(3);scheduleSave();$('import-status').textContent=result.format+' imported successfully.';}
  catch(e){$('import-status').textContent=e.message;}
 };
 
@@ -245,7 +302,7 @@ function dbOp(mode,fn){return dbPromise.then(db=>new Promise((resolve,reject)=>{
 function snapshot(){
  readControls();
  return {id:draftId,updated:Date.now(),settings:{...settings},source:activeSource,history:[...shaderHistory],
-  step,
+  step,layerIndex,layers:layers.map((layer,i)=>i===layerIndex ? {...layer,source:source.value,history:[...shaderHistory]} : layer),
   fields:Object.fromEntries(draftFields.map(id=>[id,$(id).type==='checkbox'?$(id).checked:$(id).value]))};
 }
 async function saveDraft(){
@@ -275,16 +332,15 @@ async function restoreDraft(){
   if(record){
    settings={...DEFAULT_SETTINGS,...record.settings,...restoreTemporalSettings(record.settings)};
    settings.seamless=(record.settings?.seamless??record.fields?.seamless)===true;
-   shaderHistory.push(...(record.history||[]));
-   undo.disabled=!shaderHistory.length;
+   layers=record.layers ?? [{...newLayer(),source:record.source||NEUTRAL_MATERIAL,history:record.history||[]}];
+   layerIndex=record.layerIndex ?? 0;
    for(const id of draftFields){
     const element=$(id),value=record.fields?.[id];
     if(value===undefined)continue;
     if(element.type==='checkbox')element.checked=value;else element.value=value;
    }
    writeControls();
-   source.value=record.source||NEUTRAL_MATERIAL;
-   compile();
+   displayLayer();
    showStep(record.step??1);
   }
  }catch(error){
@@ -303,7 +359,7 @@ document.addEventListener('click',e=>{if(e.target.closest('[data-step],#prev-ste
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden&&saveTimer){clearTimeout(saveTimer);saveTimer=undefined;saveDraft();}
 });
-writeControls();showStep(1);restoreDraft();
+writeControls();displayLayer();showStep(1);restoreDraft();
 
 sceneEditor=initSceneEditor({
  canvas,checkShader,makeMaterial,ai,

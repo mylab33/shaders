@@ -122,6 +122,11 @@
       "id": "mosaico-arbol",
       "name": "Mosaico Árbol",
       "file": "mosaico-arbol.glsl"
+    },
+    {
+      "id": "rivera-infancia",
+      "name": "Jade Rivera – Infancia",
+      "file": "rivera-infancia.glsl"
     }
   ]
 }

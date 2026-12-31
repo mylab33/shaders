@@ -58,7 +58,8 @@ async function start() {
   const observer = new IntersectionObserver(entries => {
     for (const entry of entries) previews.find(p => p.canvas === entry.target).visible = entry.isIntersecting;
   });
-  const jobs = catalog.shaders.map(async entry => {
+  // New shaders are appended to catalog.json. Show the latest additions first.
+  const jobs = catalog.shaders.slice().reverse().map(async entry => {
     const card = document.createElement('figure'), caption = document.createElement('figcaption');
     card.id = entry.id;
     const preview = document.createElement('div');

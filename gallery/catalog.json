@@ -127,6 +127,21 @@
       "id": "rivera-infancia",
       "name": "Jade Rivera – Infancia",
       "file": "rivera-infancia.glsl"
+    },
+    {
+      "id": "wari-boat",
+      "name": "Wari – Boat",
+      "file": "wari-boat.glsl"
+    },
+    {
+      "id": "wari-dragon",
+      "name": "Wari – Dragon",
+      "file": "wari-dragon.glsl"
+    },
+    {
+      "id": "wari-crabe",
+      "name": "Wari – Crabe",
+      "file": "wari-crabe.glsl"
     }
   ]
 }

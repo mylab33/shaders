@@ -129,19 +129,19 @@
       "file": "rivera-infancia.glsl"
     },
     {
-      "id": "wari-boat",
-      "name": "Wari – Boat",
-      "file": "wari-boat.glsl"
+      "id": "mochica-boat",
+      "name": "Mochica – Boat",
+      "file": "mochica-boat.glsl"
     },
     {
-      "id": "wari-dragon",
-      "name": "Wari – Dragon",
-      "file": "wari-dragon.glsl"
+      "id": "mochica-dragon",
+      "name": "Mochica – Dragon",
+      "file": "mochica-dragon.glsl"
     },
     {
-      "id": "wari-crabe",
-      "name": "Wari – Crabe",
-      "file": "wari-crabe.glsl"
+      "id": "mochica-crabe",
+      "name": "Mochica – Crabe",
+      "file": "mochica-crabe.glsl"
     }
   ]
 }

@@ -130,17 +130,17 @@
     },
     {
       "id": "mochica-boat",
-      "name": "Mochica – Boat",
+      "name": "Moche – Boat",
       "file": "mochica-boat.glsl"
     },
     {
       "id": "mochica-dragon",
-      "name": "Mochica – Dragon",
+      "name": "Moche – Dragon",
       "file": "mochica-dragon.glsl"
     },
     {
       "id": "mochica-crabe",
-      "name": "Mochica – Crabe",
+      "name": "Moche – Crabe",
       "file": "mochica-crabe.glsl"
     }
   ]
